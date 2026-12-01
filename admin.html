@@ -114,6 +114,10 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .szhead{font-size:13px;font-weight:600;color:var(--soft);margin-bottom:4px}
 .szrow{margin-bottom:6px}
 .szrow input{padding:8px}
+.phbox{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.phprev{width:96px;height:96px;border-radius:14px;object-fit:cover;background:var(--line);display:block}
+.phempty{width:96px;height:96px;border-radius:14px;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--soft)}
+.pthumb{width:64px;height:64px;border-radius:12px;object-fit:cover;float:left;margin:2px 12px 4px 0}
 .cam{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1/1;max-width:420px;margin:0 auto}
 .cam video{width:100%;height:100%;object-fit:cover;display:block}
 .camframe{position:absolute;inset:18%;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
@@ -183,6 +187,16 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
           <input type="hidden" id="pid">
           <label for="pn">Nom *</label><input id="pn" maxlength="120">
           <label for="pd">Description</label><input id="pd" maxlength="500">
+          <label for="pph">Photo</label>
+          <div class="phbox">
+            <div id="phview"></div>
+            <div class="actions" style="margin:0">
+              <label class="btn small ghost" style="min-height:38px;margin:0;font-weight:600" for="pph">📷 Choisir une photo</label>
+              <button type="button" class="small ghost hidden" id="phdel">Retirer la photo</button>
+            </div>
+            <input id="pph" type="file" accept="image/*" class="hidden">
+          </div>
+          <p class="note" style="margin:6px 0 0">Prends ta pâtisserie en photo ou choisis-en une dans ta galerie. Elle s'affichera sur la carte.</p>
           <label for="pmode">Comment le client choisit ?</label>
           <select id="pmode"><option value="sizes">Par taille (nombre de personnes)</option><option value="simple">Prix unique, sans taille</option></select>
 
@@ -659,7 +673,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     products = data || [];
     $("plist").innerHTML = products.length ? products.map(p => `
       <div class="prod" data-id="${esc(p.id)}">
-        <div><h3>${esc(p.name)} ${p.active ? "" : '<span class="pill annulee">Masqué</span>'}</h3>
+        <div>${p.photo_url ? `<img class="pthumb" src="${esc(p.photo_url)}" alt="" loading="lazy">` : ""}<h3>${esc(p.name)} ${p.active ? "" : '<span class="pill annulee">Masqué</span>'}</h3>
           ${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
           ${Array.isArray(p.sizes) && p.sizes.length
             ? `<div class="note">${p.sizes.map(z => `<b>${esc(z.persons)} pers.</b> : ${z.price === null ? "—" : eur(z.price)} / ${z.price_ent === null ? "—" : eur(z.price_ent)}`).join("<br>")}<br><span>(maison / entreprise)</span></div>`
@@ -682,8 +696,46 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
   $("szadd").addEventListener("click", () => { szRow(); $("szrows").lastElementChild.querySelector(".szp").focus(); });
   $("szrows").addEventListener("click", e => { const b = e.target.closest(".szdel"); if (b) b.closest(".szrow").remove(); });
 
+  // Photo du produit
+  let phFile = null, phUrl = null;
+  function showPh() {
+    const src = phFile ? URL.createObjectURL(phFile) : phUrl;
+    $("phview").innerHTML = src ? `<img class="phprev" src="${esc(src)}" alt="Photo du produit">` : '<div class="phempty" aria-hidden="true">📷</div>';
+    $("phdel").classList.toggle("hidden", !src);
+  }
+  $("pph").addEventListener("change", () => {
+    const f = $("pph").files[0]; $("pph").value = "";
+    if (!f) return;
+    if (!/^image\//.test(f.type)) return showErr("perr", "Ce fichier n'est pas une image.");
+    phFile = f; showErr("perr", ""); showPh();
+  });
+  $("phdel").addEventListener("click", () => { phFile = null; phUrl = null; showPh(); });
+  // Réduit la photo (1200 px max, JPEG) pour qu'elle charge vite chez les clients
+  async function shrink(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+      const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      return await new Promise((ok, ko) => c.toBlob(b => b ? ok(b) : ko(new Error("conversion")), "image/jpeg", 0.82));
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function uploadPh() {
+    let blob;
+    try { blob = await shrink(phFile); }
+    catch (e) { throw new Error("Impossible de lire cette photo. Essaie avec une autre (format JPEG ou PNG)."); }
+    const path = "produits/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
+    const { error } = await db.storage.from("photos").upload(path, blob, {contentType: "image/jpeg", cacheControl: "31536000"});
+    if (error) throw error;
+    return db.storage.from("photos").getPublicUrl(path).data.publicUrl;
+  }
+  function phPath(u) { const m = /\/object\/public\/photos\/(.+)$/.exec(u || ""); return m ? decodeURIComponent(m[1]) : null; }
+
   function resetPF() {
     $("pid").value = ""; $("pn").value = ""; $("pd").value = ""; $("pp").value = ""; $("pe").value = ""; $("pu").value = "pièce"; $("ps").value = "0"; $("pa").value = "1";
+    phFile = null; phUrl = null; showPh();
     setPMode("sizes"); setSizes([{persons: 4}, {persons: 6}, {persons: 8}]);
     $("pftitle").textContent = "Ajouter un produit"; $("pcancel").classList.add("hidden"); showErr("perr", "");
   }
@@ -695,6 +747,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     if (b.dataset.e === "edit") {
       $("pid").value = p.id; $("pn").value = p.name; $("pd").value = p.description; $("pp").value = p.price ?? ""; $("pe").value = p.price_ent ?? "";
       $("pu").value = p.unit; $("ps").value = p.sort; $("pa").value = p.active ? "1" : "0";
+      phFile = null; phUrl = p.photo_url || null; showPh();
       const sz = Array.isArray(p.sizes) ? p.sizes : [];
       setPMode(sz.length ? "sizes" : "simple"); setSizes(sz.length ? [...sz].sort((x, y) => x.persons - y.persons) : [{persons: 4}, {persons: 6}, {persons: 8}]);
       $("pftitle").textContent = "Modifier « " + p.name + " »"; $("pcancel").classList.remove("hidden");
@@ -704,6 +757,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
       if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Sûr ?"; return; }
       const { error } = await db.from("products").delete().eq("id", p.id);
       if (error) return showErr("perr", errMsg(error));
+      if (phPath(p.photo_url)) db.storage.from("photos").remove([phPath(p.photo_url)]).catch(() => {});
       loadProducts();
     }
   });
@@ -731,8 +785,19 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
       if ((row.price !== null && !(row.price >= 0)) || (row.price_ent !== null && !(row.price_ent >= 0))) return showErr("perr", "Prix invalide.");
     }
     const id = $("pid").value;
+    const old = id ? (products.find(x => x.id === id) || {}).photo_url || null : null;
+    const sb = $("pf").querySelector('button[type="submit"]');
+    sb.disabled = true; sb.textContent = phFile ? "Envoi de la photo…" : "Enregistrement…";
+    try {
+      row.photo_url = phFile ? await uploadPh() : phUrl;
+    } catch (err) {
+      sb.disabled = false; sb.textContent = "Enregistrer";
+      return showErr("perr", errMsg(err));
+    }
     const { error } = id ? await db.from("products").update(row).eq("id", id) : await db.from("products").insert(row);
+    sb.disabled = false; sb.textContent = "Enregistrer";
     if (error) return showErr("perr", errMsg(error));
+    if (old && old !== row.photo_url && phPath(old)) db.storage.from("photos").remove([phPath(old)]).catch(() => {});
     resetPF(); loadProducts();
   });
 

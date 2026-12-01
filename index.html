@@ -109,6 +109,8 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .prod2{padding:16px 0;border-bottom:1px solid var(--line)}
 .prod2:last-child{border-bottom:0}
 .prod2 .d{color:var(--soft);font-size:14px;margin-top:2px}
+.pphoto{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin:0 0 12px;background:var(--line)}
+@media(min-width:601px){.pphoto{aspect-ratio:16/9}}
 .opts{margin-top:8px;display:grid;gap:6px}
 .opt{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
 .szhead,.szrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center}
@@ -306,6 +308,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     }
     $("prods").innerHTML = products.map(p => `
       <div class="prod2">
+        ${/^https:\/\//.test(p.photo_url || "") ? `<img class="pphoto" src="${esc(p.photo_url)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ""}
         <h3>${esc(p.name)}</h3>${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
         <div class="opts">${p.opts.map(o => `
           <div class="opt">
