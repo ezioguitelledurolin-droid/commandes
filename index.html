@@ -303,7 +303,8 @@ window.qrSvg = text => {
 window.FEES = [["fee_materiel", "Frais de matériel"], ["fee_perso", "Frais de personnalisation"], ["fee_emballage", "Frais d'emballage spécial"]];
 window.promoOff = o => { if (!o || !o.promo_kind) return 0; const b = Number(o.final_total ?? o.total) || 0, v = Number(o.promo_value) || 0; return Math.max(0, Math.min(b, o.promo_kind === "pct" ? Math.round(b * v) / 100 : v)); };
 window.promoTxt = o => o.promo_kind === "pct" ? Number(o.promo_value).toLocaleString("fr-FR") + " %" : eur(o.promo_value);
-window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
+window.extraFees = o => (Array.isArray(o && o.extra_fees) ? o.extra_fees : []).filter(f => f && f.name);
+window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0) + extraFees(o).reduce((s, f) => s + Number(f.price || 0), 0);
 </script>
 <script>
 {

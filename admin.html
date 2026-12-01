@@ -268,6 +268,17 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
         <button type="button" class="small ghost" id="newcode">Changer le code</button>
       </div>
       <p class="note" id="codemsg">« Changer le code » désactive tous les anciens liens.</p>
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0 12px">
+      <h3>Ma liste de frais</h3>
+      <p class="note" style="margin:6px 0 10px">Les frais que tu ajoutes souvent. Sur chaque commande, tu pourras les cocher (et changer le prix si besoin).</p>
+      <div class="szhead" style="grid-template-columns:minmax(0,1fr) 96px 44px"><span>Nom du frais</span><span>Prix (€)</span><span></span></div>
+      <div id="fcrows"></div>
+      <div class="actions">
+        <button type="button" class="small ghost" id="fcadd">+ Ajouter un frais</button>
+        <button type="button" class="small" id="fcsave">Enregistrer ma liste</button>
+        <span id="fcok" class="note" style="align-self:center"></span>
+      </div>
+      <div id="fcerr" class="err hidden" role="alert"></div>
       <hr style="border:0;border-top:1px solid var(--line);margin:18px 0 4px">
       <form id="sf" novalidate>
         <label for="so">Commandes en ligne</label>
@@ -316,7 +327,8 @@ window.qrSvg = text => {
 window.FEES = [["fee_materiel", "Frais de matériel"], ["fee_perso", "Frais de personnalisation"], ["fee_emballage", "Frais d'emballage spécial"]];
 window.promoOff = o => { if (!o || !o.promo_kind) return 0; const b = Number(o.final_total ?? o.total) || 0, v = Number(o.promo_value) || 0; return Math.max(0, Math.min(b, o.promo_kind === "pct" ? Math.round(b * v) / 100 : v)); };
 window.promoTxt = o => o.promo_kind === "pct" ? Number(o.promo_value).toLocaleString("fr-FR") + " %" : eur(o.promo_value);
-window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
+window.extraFees = o => (Array.isArray(o && o.extra_fees) ? o.extra_fees : []).filter(f => f && f.name);
+window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0) + extraFees(o).reduce((s, f) => s + Number(f.price || 0), 0);
 </script>
 <script>
 {
@@ -530,6 +542,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     if (o.promo_kind) L.push("- Réduction " + o.promo_code + " (" + promoTxt(o) + ") : − " + eur(promoOff(o)));
     if (lv) L.push("- Frais de livraison : " + (o.delivery_fee !== null ? eur(o.delivery_fee) : "à confirmer"));
     FEES.forEach(([k, l]) => { if (o[k] !== null && o[k] !== undefined) L.push("- " + l + " : " + eur(o[k])); });
+    extraFees(o).forEach(f => L.push("- " + f.name + " : " + eur(f.price)));
     L.push("Total à payer : " + eur(orderTotal(o)), "");
     L.push("Votre page de suivi et votre QR code (à présenter " + (lv ? "à la livraison" : "au retrait") + ") :", base + "suivi.html?t=" + o.token, "");
     L.push("Merci pour votre commande !", "Ezio Pâtisserie");
@@ -561,6 +574,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
           </div>
           <p style="margin:12px 0 0;font-weight:600">Frais en plus (laisse vide si aucun)</p>
           <div class="fees">${FEES.map(([k, l]) => `<div><label>${l} (€)</label><input class="fx" data-k="${k}" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(o[k] ?? "")}" placeholder="Aucun"></div>`).join("")}</div>
+          ${xfList(o)}
           ${o.promo_kind ? `<div class="total" style="font-size:16px"><span>Réduction ${esc(o.promo_code)} (${esc(promoTxt(o))})</span><span class="poff">− ${eur(promoOff({...o, final_total: fin}))}</span></div>` : ""}
           <div class="total"><span>Total à payer</span><span class="ptot">${eur(orderTotal({...o, final_total: fin}))}</span></div>
           <div class="actions" style="margin-top:6px"><button class="small ghost" data-a="saveprice">Enregistrer le prix</button><span class="note psaved">${o.final_total !== null ? "Prix confirmé au client" : "Prix pas encore confirmé"}</span></div>
@@ -606,6 +620,19 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
       </article>`;
   }
 
+  // Liste de frais à cocher
+  let feeCatalog = [];
+  function xfList(o) {
+    const on = extraFees(o), names = new Set(on.map(f => f.name));
+    const all = [...on, ...feeCatalog.filter(f => f && f.name && !names.has(f.name))];
+    if (!all.length) return `<p class="note" style="margin:10px 0 0">Astuce : crée ta liste de frais dans Réglages pour pouvoir les cocher ici.</p>`;
+    return `<p style="margin:12px 0 6px;font-weight:600">Frais de ma liste</p><div style="display:grid;gap:6px">${all.map(f => {
+      const chk = names.has(f.name);
+      return `<label class="xfrow check" data-n="${esc(f.name)}" style="margin:0;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 10px;color:var(--ink)">
+        <input type="checkbox" class="xfc" ${chk ? "checked" : ""}><span style="flex:1">${esc(f.name)}</span>
+        <input class="xfp" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(f.price ?? "")}" style="width:90px;min-height:38px;padding:6px 8px;text-align:right" aria-label="Prix ${esc(f.name)}"> €</label>`; }).join("")}</div>`;
+  }
+
   function renderOrders() {
     if (!GROUPS[tab]) return;
     let list = orders.filter(o => GROUPS[tab].includes(o.status));
@@ -640,6 +667,13 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
       const v = num(x.value);
       if (v !== null && !(v >= 0)) { er.textContent = "Montant de frais invalide."; er.classList.remove("hidden"); return null; }
       out[x.dataset.k] = v;
+    }
+    out.extra_fees = [];
+    for (const r of card.querySelectorAll(".xfrow")) {
+      if (!r.querySelector(".xfc").checked) continue;
+      const v = num(r.querySelector(".xfp").value);
+      if (v === null || !(v >= 0)) { er.textContent = "Indique le prix de « " + r.dataset.n + " »."; er.classList.remove("hidden"); return null; }
+      out.extra_fees.push({name: r.dataset.n, price: v});
     }
     return out;
   }
@@ -696,7 +730,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
   $("orders").addEventListener("input", onPriceInput);
   $("scan").addEventListener("input", onPriceInput);
   function onPriceInput(e) {
-    const card = e.target.closest("article"); if (!card || !e.target.matches(".pfin,.pliv,.fx")) return;
+    const card = e.target.closest("article"); if (!card || !e.target.matches(".pfin,.pliv,.fx,.xfc,.xfp")) return;
     const n = s => Number(String(s || "0").replace(",", ".")) || 0;
     const fi = card.querySelector(".pfin"), li = card.querySelector(".pliv");
     const o = orders.find(x => x.id === card.dataset.id) || {};
@@ -704,6 +738,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     if (card.querySelector(".poff")) card.querySelector(".poff").textContent = "− " + eur(off);
     let t = base - off + n(li && li.value);
     card.querySelectorAll(".fx").forEach(x => t += n(x.value));
+    card.querySelectorAll(".xfrow").forEach(r => { if (r.querySelector(".xfc").checked) t += n(r.querySelector(".xfp").value); });
     card.querySelector(".ptot").textContent = eur(t);
   }
 
@@ -898,7 +933,36 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     $("si").value = data.infos; $("st").value = data.telephone; $("ssu").value = data.soutien_url || ""; $("sig").value = data.instagram_url || "";
     code = data.code_acces; showLink();
     $("nj").value = data.note_jour || ""; njState();
+    feeCatalog = Array.isArray(data.fee_catalog) ? data.fee_catalog : []; setFc(feeCatalog); renderOrders();
   }
+  function fcRow(f = {}) {
+    const d = document.createElement("div"); d.className = "szrow"; d.style.gridTemplateColumns = "minmax(0,1fr) 96px 44px";
+    d.innerHTML = `<input class="fcn" maxlength="60" placeholder="Ex. : Bougies" aria-label="Nom du frais"><input class="fcp" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0,00" aria-label="Prix">
+      <button type="button" class="round fcdel" aria-label="Supprimer ce frais">×</button>`;
+    d.querySelector(".fcn").value = f.name || ""; d.querySelector(".fcp").value = f.price ?? "";
+    $("fcrows").appendChild(d);
+  }
+  function setFc(list) { $("fcrows").innerHTML = ""; (list.length ? list : [{}]).forEach(fcRow); }
+  $("fcadd").addEventListener("click", () => { fcRow(); $("fcrows").lastElementChild.querySelector(".fcn").focus(); });
+  $("fcrows").addEventListener("click", e => { const b = e.target.closest(".fcdel"); if (b) { b.closest(".szrow").remove(); $("fcok").textContent = "Pas encore enregistré"; } });
+  $("fcrows").addEventListener("input", () => $("fcok").textContent = "Pas encore enregistré");
+  $("fcsave").addEventListener("click", async () => {
+    showErr("fcerr", ""); const list = [], seen = new Set();
+    for (const r of $("fcrows").querySelectorAll(".szrow")) {
+      const name = r.querySelector(".fcn").value.trim(), pv = String(r.querySelector(".fcp").value).trim().replace(",", ".");
+      if (!name && !pv) continue;
+      if (!name) return showErr("fcerr", "Donne un nom à chaque frais.");
+      const price = Number(pv);
+      if (pv === "" || !(price >= 0)) return showErr("fcerr", "Indique un prix pour « " + name + " ».");
+      if (seen.has(name.toLowerCase())) return showErr("fcerr", "« " + name + " » est en double.");
+      seen.add(name.toLowerCase()); list.push({name, price});
+    }
+    $("fcsave").disabled = true;
+    const { error } = await db.from("settings").update({fee_catalog: list, updated_at: new Date().toISOString()}).eq("id", 1);
+    $("fcsave").disabled = false;
+    if (error) return showErr("fcerr", errMsg(error));
+    feeCatalog = list; setFc(list); renderOrders(); $("fcok").textContent = "Liste enregistrée ✓";
+  });
   function njState(msg) {
     $("njclear").classList.toggle("hidden", !$("nj").value.trim());
     $("njok").textContent = msg || ($("nj").value.trim() ? "Visible sur le site" : "Aucune note affichée");

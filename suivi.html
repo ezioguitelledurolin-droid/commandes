@@ -197,7 +197,8 @@ window.qrSvg = text => {
 window.FEES = [["fee_materiel", "Frais de matériel"], ["fee_perso", "Frais de personnalisation"], ["fee_emballage", "Frais d'emballage spécial"]];
 window.promoOff = o => { if (!o || !o.promo_kind) return 0; const b = Number(o.final_total ?? o.total) || 0, v = Number(o.promo_value) || 0; return Math.max(0, Math.min(b, o.promo_kind === "pct" ? Math.round(b * v) / 100 : v)); };
 window.promoTxt = o => o.promo_kind === "pct" ? Number(o.promo_value).toLocaleString("fr-FR") + " %" : eur(o.promo_value);
-window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
+window.extraFees = o => (Array.isArray(o && o.extra_fees) ? o.extra_fees : []).filter(f => f && f.name);
+window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0) + extraFees(o).reduce((s, f) => s + Number(f.price || 0), 0);
 </script>
 <script>
 {
@@ -237,6 +238,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     if (o.promo_kind) rows.push([`Réduction ${esc(o.promo_code)} (${esc(promoTxt(o))})`, "− " + eur(promoOff(o))]);
     if (o.mode === "livraison") rows.push(["Frais de livraison", o.delivery_fee !== null ? eur(o.delivery_fee) : "à confirmer"]);
     FEES.forEach(([k, l]) => { if (o[k] !== null && o[k] !== undefined) rows.push([l, eur(o[k])]); });
+    extraFees(o).forEach(f => rows.push([esc(f.name), eur(f.price)]));
     return `<details><summary class="note" style="cursor:pointer;margin-bottom:6px">Voir le détail de la carte</summary>${items}</details>
       <div class="fees">${rows.map(([l, v]) => `<div class="total"><span>${l}</span><span>${v}</span></div>`).join("")}</div>
       <div class="total" style="border-top:2px solid var(--line);margin-top:8px;padding-top:12px;font-size:20px"><span>Total à payer</span><span>${eur(orderTotal(o))}</span></div>`;
