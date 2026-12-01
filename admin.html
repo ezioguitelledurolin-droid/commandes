@@ -119,6 +119,8 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .camframe{position:absolute;inset:18%;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
 .soutien{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--pist);color:var(--pist-ink);border-radius:18px;padding:16px 18px}
 .soutien h3{margin:0 0 4px}.soutien p{margin:0;max-width:46ch}
+.insta{margin-top:20px;border-top:1px dashed var(--line);padding-top:16px}
+.insta p{margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -229,6 +231,8 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
         <label for="st">Téléphone affiché</label><input id="st" maxlength="30">
         <label for="ssu">Lien « Soutenir Ezio Pâtisserie » (PayPal, Stripe…)</label><input id="ssu" type="url" maxlength="300" placeholder="https://paypal.me/…" inputmode="url" autocapitalize="off">
         <p class="note" style="margin:4px 0 0">Laisse vide pour cacher le bouton « Soutenir ». Le lien doit commencer par https://</p>
+        <label for="sig">Lien Instagram</label><input id="sig" type="url" maxlength="300" placeholder="https://www.instagram.com/…" inputmode="url" autocapitalize="off">
+        <p class="note" style="margin:4px 0 0">Affiché après la commande et sur la page de suivi. Laisse vide pour le cacher.</p>
         <div id="serr" class="err hidden" role="alert"></div>
         <div class="actions"><button type="submit">Enregistrer</button><span id="sok" class="note"></span></div>
       </form>
@@ -743,7 +747,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     const { data } = await db.from("settings").select("*").eq("id", 1).maybeSingle();
     if (!data) return;
     $("so").value = data.commandes_ouvertes ? "1" : "0"; $("sd").value = data.delai_min_jours;
-    $("si").value = data.infos; $("st").value = data.telephone; $("ssu").value = data.soutien_url || "";
+    $("si").value = data.infos; $("st").value = data.telephone; $("ssu").value = data.soutien_url || ""; $("sig").value = data.instagram_url || "";
     code = data.code_acces; showLink();
   }
   $("copylink").addEventListener("click", async () => {
@@ -765,9 +769,11 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     e.preventDefault(); showErr("serr", ""); $("sok").textContent = "";
     const su = $("ssu").value.trim();
     if (su && !/^https:\/\/\S+$/.test(su)) return showErr("serr", "Le lien Soutenir doit commencer par https:// (ex. : https://paypal.me/tonnom).");
+    const ig = $("sig").value.trim();
+    if (ig && !/^https:\/\/\S+$/.test(ig)) return showErr("serr", "Le lien Instagram doit commencer par https://");
     const { error } = await db.from("settings").update({
       commandes_ouvertes: $("so").value === "1", delai_min_jours: Math.max(0, Math.min(60, parseInt($("sd").value) || 0)),
-      infos: $("si").value.trim(), telephone: $("st").value.trim(), soutien_url: $("ssu").value.trim(), updated_at: new Date().toISOString()
+      infos: $("si").value.trim(), telephone: $("st").value.trim(), soutien_url: $("ssu").value.trim(), instagram_url: $("sig").value.trim().replace(/[?#].*$/, ""), updated_at: new Date().toISOString()
     }).eq("id", 1);
     if (error) return showErr("serr", errMsg(error));
     $("sok").textContent = "Enregistré ✓";

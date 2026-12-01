@@ -120,6 +120,8 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .camframe{position:absolute;inset:18%;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
 .soutien{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--pist);color:var(--pist-ink);border-radius:18px;padding:16px 18px}
 .soutien h3{margin:0 0 4px}.soutien p{margin:0;max-width:46ch}
+.insta{margin-top:20px;border-top:1px dashed var(--line);padding-top:16px}
+.insta p{margin:0 0 10px}
 </style>
 </head>
 <body>
@@ -222,12 +224,16 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
       <div class="code" id="code"></div>
       <p style="margin-bottom:0"><b>Votre QR code de commande</b></p>
       <div class="qrbox" id="qr"></div>
-      <p class="note" style="margin:0 0 6px">Rappel : des frais (matériel, personnalisation, emballage spécial, livraison) peuvent être ajoutés. Le prix final s'affichera sur votre page de suivi.</p>
       <p style="margin:0 0 4px">Ou donnez simplement votre code : <b id="code2" style="letter-spacing:.08em"></b></p>
       <p class="note" style="margin-top:0">Présentez-le au retrait ou à la livraison. Faites une capture d'écran pour le garder.</p>
+      <p class="note" style="margin:14px 0 6px">Rappel : des frais (matériel, personnalisation, emballage spécial, livraison) peuvent être ajoutés. Le prix final s'affichera sur votre page de suivi.</p>
       <p>Il est aussi sur votre page de suivi, où vous verrez quand la commande est validée :</p>
       <a class="btn" id="follow" href="#">Suivre ma commande</a>
       <p class="note">Le lien est aussi gardé sur cet appareil.</p>
+      <div class="insta hidden" id="instadone">
+        <p><b>Suivez-nous sur Instagram</b><br>Nouveautés, créations du moment et coulisses de la pâtisserie.</p>
+        <a class="btn ghost" id="instabtn" href="#" target="_blank" rel="noopener">Suivre @eziop.ati</a>
+      </div>
     </div>
   </section>
 </main>
@@ -460,6 +466,12 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     if (!data || !data.ok) { locked(); return; }
     settings = data.settings;
     if (settings.infos) $("infos").textContent = settings.infos;
+    if (/^https:\/\//.test(settings.instagram_url || "")) {
+      $("instabtn").href = settings.instagram_url;
+      const h = (settings.instagram_url.match(/instagram\.com\/([^/?#]+)/) || [])[1];
+      if (h) $("instabtn").textContent = "Suivre @" + h;
+      $("instadone").classList.remove("hidden");
+    }
     if (/^https:\/\//.test(settings.soutien_url || "")) { $("soutienbtn").href = settings.soutien_url; $("soutienzone").classList.remove("hidden"); }
     if (settings.telephone) $("tel").textContent = "Une question ? " + settings.telephone;
     allProducts = data.products || [];
