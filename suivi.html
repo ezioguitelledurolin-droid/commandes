@@ -78,6 +78,13 @@ textarea{min-height:90px;resize:vertical}
 .empty{text-align:center;padding:36px 12px;color:var(--soft)}
 footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
 @media(prefers-reduced-motion:no-preference){.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}to{transform:none;opacity:1}}}
+.qgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:600px){.qgrid{grid-template-columns:minmax(0,1fr)}}
+.qcard{flex-direction:column;align-items:flex-start;text-align:left;min-height:120px;border-radius:20px;padding:20px;background:var(--card);color:var(--ink);border:2px solid var(--line);gap:6px}
+.qcard:hover{border-color:var(--rasp)}
+.qcard .qt{font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--rasp)}
+.qcard .qs{font-weight:400;color:var(--soft);font-size:15px}
+.pill.q{background:var(--rasp);color:var(--rasp-ink)}
 </style>
 </head>
 <body>
@@ -131,7 +138,7 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
     box.innerHTML = `
       <p class="muted" style="margin:0">Commande</p>
       <div class="code">${esc(o.code)}</div>
-      <p><span class="pill ${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span></p>
+      <p><span class="pill ${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span> <span class="pill">${o.quality === "entreprise" ? "Qualité entreprise" : "Qualité maison"}</span></p>
       ${head}
       ${o.admin_message ? `<p><b>Message de la pâtisserie :</b> ${esc(o.admin_message)}</p>` : ""}
       <ul class="lines">${(o.items || []).map(i => `<li><span>${esc(i.qty)} × ${esc(i.name)}</span><span class="price">${eur(i.price * i.qty)}</span></li>`).join("")}</ul>

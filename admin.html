@@ -78,6 +78,13 @@ textarea{min-height:90px;resize:vertical}
 .empty{text-align:center;padding:36px 12px;color:var(--soft)}
 footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
 @media(prefers-reduced-motion:no-preference){.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}to{transform:none;opacity:1}}}
+.qgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:600px){.qgrid{grid-template-columns:minmax(0,1fr)}}
+.qcard{flex-direction:column;align-items:flex-start;text-align:left;min-height:120px;border-radius:20px;padding:20px;background:var(--card);color:var(--ink);border:2px solid var(--line);gap:6px}
+.qcard:hover{border-color:var(--rasp)}
+.qcard .qt{font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--rasp)}
+.qcard .qs{font-weight:400;color:var(--soft);font-size:15px}
+.pill.q{background:var(--rasp);color:var(--rasp-ink)}
 </style>
 </head>
 <body>
@@ -118,9 +125,11 @@ footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
           <label for="pn">Nom *</label><input id="pn" maxlength="120">
           <label for="pd">Description</label><input id="pd" maxlength="500">
           <div class="row">
-            <div><label for="pp">Prix TTC (€) *</label><input id="pp" type="number" step="0.01" min="0" inputmode="decimal"></div>
-            <div><label for="pu">Vendu à la / au</label><input id="pu" value="pièce" maxlength="40"></div>
+            <div><label for="pp">Prix qualité maison (€ TTC)</label><input id="pp" type="number" step="0.01" min="0" inputmode="decimal"></div>
+            <div><label for="pe">Prix qualité entreprise (€ TTC)</label><input id="pe" type="number" step="0.01" min="0" inputmode="decimal"></div>
           </div>
+          <p class="note" style="margin:6px 0 0">Laisse un prix vide si le produit n'existe pas dans cette qualité.</p>
+          <label for="pu">Vendu à la / au</label><input id="pu" value="pièce" maxlength="40">
           <div class="row">
             <div><label for="ps">Ordre d'affichage</label><input id="ps" type="number" value="0"></div>
             <div><label for="pa">Visible sur le site</label><select id="pa"><option value="1">Oui</option><option value="0">Non (masqué)</option></select></div>
@@ -270,7 +279,7 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
       return `<article class="card" style="margin-bottom:12px" data-id="${esc(o.id)}">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
           <h3>${esc(o.customer_name)} <span class="muted" style="font-size:15px">· ${esc(o.code)}</span></h3>
-          <span class="pill ${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span>
+          <span><span class="pill ${o.quality === "entreprise" ? "q" : ""}">${o.quality === "entreprise" ? "Entreprise" : "Maison"}</span> <span class="pill ${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span></span>
         </div>
         <p style="margin:6px 0">${o.status === "autre_date"
           ? `Demandé : ${esc(frDate(o.preferred_date))} → proposé : <b>${esc(frDate(o.proposed_date))}</b>`
@@ -337,12 +346,12 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
       <div class="prod" data-id="${esc(p.id)}">
         <div><h3>${esc(p.name)} ${p.active ? "" : '<span class="pill annulee">Masqué</span>'}</h3>
           ${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
-          <div class="price">${eur(p.price)} <span class="muted" style="font-weight:400">/ ${esc(p.unit)}</span></div></div>
+          <div class="note">Maison : <b>${p.price === null ? "—" : eur(p.price)}</b> · Entreprise : <b>${p.price_ent === null ? "—" : eur(p.price_ent)}</b> <span>/ ${esc(p.unit)}</span></div></div>
         <div class="actions" style="margin:0"><button class="small ghost" data-e="edit">Modifier</button><button class="small ghost" data-e="del">Supprimer</button></div>
       </div>`).join("") : '<div class="empty">Aucun produit. Ajoute ta première pâtisserie ci-dessus.</div>';
   }
   function resetPF() {
-    $("pid").value = ""; $("pn").value = ""; $("pd").value = ""; $("pp").value = ""; $("pu").value = "pièce"; $("ps").value = "0"; $("pa").value = "1";
+    $("pid").value = ""; $("pn").value = ""; $("pd").value = ""; $("pp").value = ""; $("pe").value = ""; $("pu").value = "pièce"; $("ps").value = "0"; $("pa").value = "1";
     $("pftitle").textContent = "Ajouter un produit"; $("pcancel").classList.add("hidden"); showErr("perr", "");
   }
   $("pcancel").addEventListener("click", resetPF);
@@ -350,7 +359,7 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
     const b = e.target.closest("button[data-e]"); if (!b) return;
     const p = products.find(x => x.id === b.closest(".prod").dataset.id); if (!p) return;
     if (b.dataset.e === "edit") {
-      $("pid").value = p.id; $("pn").value = p.name; $("pd").value = p.description; $("pp").value = p.price;
+      $("pid").value = p.id; $("pn").value = p.name; $("pd").value = p.description; $("pp").value = p.price ?? ""; $("pe").value = p.price_ent ?? "";
       $("pu").value = p.unit; $("ps").value = p.sort; $("pa").value = p.active ? "1" : "0";
       $("pftitle").textContent = "Modifier « " + p.name + " »"; $("pcancel").classList.remove("hidden");
       $("pf").scrollIntoView({behavior: "smooth"});
@@ -364,9 +373,12 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
   });
   $("pf").addEventListener("submit", async e => {
     e.preventDefault();
-    const row = {name: $("pn").value.trim(), description: $("pd").value.trim(), price: Number(String($("pp").value).replace(",", ".")),
+    const num = v => { v = String(v).trim().replace(",", "."); return v === "" ? null : Number(v); };
+    const row = {name: $("pn").value.trim(), description: $("pd").value.trim(), price: num($("pp").value), price_ent: num($("pe").value),
       unit: $("pu").value.trim() || "pièce", sort: parseInt($("ps").value) || 0, active: $("pa").value === "1"};
-    if (!row.name || !(row.price >= 0) || $("pp").value === "") return showErr("perr", "Nom et prix obligatoires.");
+    if (!row.name) return showErr("perr", "Le nom est obligatoire.");
+    if (row.price === null && row.price_ent === null) return showErr("perr", "Mets au moins un prix (maison ou entreprise).");
+    if ((row.price !== null && !(row.price >= 0)) || (row.price_ent !== null && !(row.price_ent >= 0))) return showErr("perr", "Prix invalide.");
     const id = $("pid").value;
     const { error } = id ? await db.from("products").update(row).eq("id", id) : await db.from("products").insert(row);
     if (error) return showErr("perr", errMsg(error));
