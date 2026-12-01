@@ -170,6 +170,16 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
       <button type="button" class="small ghost" id="rclose" style="margin-top:12px">Fermer</button>
     </div>
     <div id="scan" class="hidden" style="margin-bottom:20px"></div>
+    <div class="card" id="notecard" style="margin-bottom:16px">
+      <h3>📝 Note du jour</h3>
+      <p class="note" style="margin:6px 0 0">Elle s'affiche en haut de ton site, pour tous tes clients. Laisse vide pour ne rien afficher.</p>
+      <textarea id="nj" maxlength="300" placeholder="Ex. : Aujourd'hui, fraisiers disponibles ! Fermé dimanche."></textarea>
+      <div class="actions">
+        <button type="button" class="small" id="njsave">Publier</button>
+        <button type="button" class="small ghost" id="njclear">Effacer</button>
+        <span id="njok" class="note" style="align-self:center"></span>
+      </div>
+    </div>
     <div class="tabs" role="toolbar">
       <button data-t="todo" aria-pressed="true">À traiter <span id="ntodo"></span></button>
       <button data-t="ok" aria-pressed="false">Validées</button>
@@ -814,7 +824,22 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     $("so").value = data.commandes_ouvertes ? "1" : "0"; $("sd").value = data.delai_min_jours;
     $("si").value = data.infos; $("st").value = data.telephone; $("ssu").value = data.soutien_url || ""; $("sig").value = data.instagram_url || "";
     code = data.code_acces; showLink();
+    $("nj").value = data.note_jour || ""; njState();
   }
+  function njState(msg) {
+    $("njclear").classList.toggle("hidden", !$("nj").value.trim());
+    $("njok").textContent = msg || ($("nj").value.trim() ? "Visible sur le site" : "Aucune note affichée");
+  }
+  async function saveNote(txt) {
+    $("njsave").disabled = $("njclear").disabled = true;
+    const { error } = await db.from("settings").update({note_jour: txt, updated_at: new Date().toISOString()}).eq("id", 1);
+    $("njsave").disabled = $("njclear").disabled = false;
+    if (error) return njState("Erreur : " + errMsg(error));
+    $("nj").value = txt; njState(txt ? "Publiée sur le site ✓" : "Note effacée ✓");
+  }
+  $("njsave").addEventListener("click", () => saveNote($("nj").value.trim()));
+  $("njclear").addEventListener("click", () => saveNote(""));
+  $("nj").addEventListener("input", () => $("njok").textContent = "Pas encore publiée");
   $("copylink").addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(clientLink()); $("copylink").textContent = "Lien copié ✓"; }
     catch { $("copylink").textContent = "Copie impossible"; }

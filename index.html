@@ -135,6 +135,9 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .soutien h3{margin:0 0 4px}.soutien p{margin:0;max-width:46ch}
 .insta{margin-top:20px;border-top:1px dashed var(--line);padding-top:16px}
 .insta p{margin:0 0 10px}
+.njour{margin-top:20px;background:var(--warn);border-left:5px solid var(--rasp);border-radius:14px;padding:12px 16px}
+.njt{font-weight:700;font-size:14px;color:var(--rasp)}
+.njour p{margin:4px 0 0;white-space:pre-line;font-size:17px}
 </style>
 </head>
 <body>
@@ -148,6 +151,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 </header>
 
 <main class="wrap">
+  <div class="njour hidden" id="njour" role="status"><span class="njt">📝 Note du jour</span><p id="njtext"></p></div>
   <section class="band hidden" id="gate">
     <div class="card gate">
       <h2>Bienvenue !</h2>
@@ -481,6 +485,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     if (!data || !data.ok) { locked(); return; }
     settings = data.settings;
     if (settings.infos) $("infos").textContent = settings.infos;
+    if ((settings.note_jour || "").trim()) { $("njtext").textContent = settings.note_jour.trim(); $("njour").classList.remove("hidden"); }
     if (/^https:\/\//.test(settings.instagram_url || "")) {
       $("instabtn").href = settings.instagram_url;
       const h = (settings.instagram_url.match(/instagram\.com\/([^/?#]+)/) || [])[1];
