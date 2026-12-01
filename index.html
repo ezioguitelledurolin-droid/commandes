@@ -106,6 +106,20 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .gate h2{color:var(--rasp)}
 .gl{padding-left:20px;margin:10px 0}
 .gl li{margin:8px 0}
+.prod2{padding:16px 0;border-bottom:1px solid var(--line)}
+.prod2:last-child{border-bottom:0}
+.prod2 .d{color:var(--soft);font-size:14px;margin-top:2px}
+.opts{margin-top:8px;display:grid;gap:6px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
+.szhead,.szrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center}
+.szhead{font-size:13px;font-weight:600;color:var(--soft);margin-bottom:4px}
+.szrow{margin-bottom:6px}
+.szrow input{padding:8px}
+.cam{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1/1;max-width:420px;margin:0 auto}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.camframe{position:absolute;inset:18%;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.soutien{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--pist);color:var(--pist-ink);border-radius:18px;padding:16px 18px}
+.soutien h3{margin:0 0 4px}.soutien p{margin:0;max-width:46ch}
 </style>
 </head>
 <body>
@@ -124,9 +138,9 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
       <p>Avant de commander, merci de lire et d'accepter nos conditions. L'essentiel :</p>
       <ul class="gl">
         <li><b>Votre commande est une demande</b> : la pâtisserie la valide et vous confirme la date et le prix final.</li>
-        <li><b>Les prix de la carte sont indicatifs</b> : le prix varie selon le nombre de personnes.</li>
+        <li><b>Le prix dépend de la taille</b> (nombre de personnes) que vous choisissez pour chaque gâteau.</li>
         <li><b>Des frais peuvent s'ajouter</b> : livraison (selon l'adresse), matériel, personnalisation, emballage spécial.</li>
-        <li><b>Annulation gratuite jusqu'à 5 jours avant</b> la date ; ensuite, des frais d'annulation s'appliquent.</li>
+        <li><b>Annulation payante</b> : une fois votre commande validée, toute annulation entraîne des frais d'annulation, dont le montant est fixé par la pâtisserie.</li>
         <li><b>Paiement</b> sur place, à la livraison ou par virement.</li>
         <li><b>Allergies</b> : signalez-les dans votre commande ; la liste des allergènes est disponible sur demande.</li>
       </ul>
@@ -149,7 +163,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
       <h2>La carte <span class="pill" id="qlabel"></span></h2>
       <button type="button" class="small ghost" id="chq">Changer de qualité</button>
     </div>
-    <p class="pricenote">Les prix sont indiqués à titre indicatif : <b>le prix varie en fonction du nombre de personnes</b>. Le prix final vous sera confirmé par la pâtisserie.</p>
+    <p class="pricenote"><b>Choisissez la taille de chaque gâteau</b> (nombre de personnes) : le prix change selon la taille. Des frais peuvent s'ajouter, le prix final vous sera confirmé par la pâtisserie.</p>
     <p class="note">Prix TTC. Choisissez les quantités puis remplissez le formulaire plus bas.</p>
     <div id="prods" class="card" aria-live="polite"><div class="empty">Chargement de la carte…</div></div>
     <p id="mine" class="note hidden"></p>
@@ -160,17 +174,8 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
     <div class="card">
       <ul class="lines" id="lines"></ul>
       <div class="total"><span>Total estimé</span><span id="tot">0 €</span></div>
-      <p class="note" style="margin:6px 0 0">Prix variable selon le nombre de personnes, confirmé par la pâtisserie.</p>
+      <p class="note" style="margin:6px 0 0">Hors frais éventuels (livraison, matériel, personnalisation, emballage), confirmés par la pâtisserie.</p>
     </div>
-    <label id="perslabel">Pour combien de personnes ? *</label>
-    <div class="chips" role="radiogroup" aria-labelledby="perslabel" id="pers">
-      <button type="button" role="radio" aria-checked="false" data-n="4">4 pers.</button>
-      <button type="button" role="radio" aria-checked="false" data-n="6">6 pers.</button>
-      <button type="button" role="radio" aria-checked="false" data-n="8">8 pers.</button>
-      <button type="button" role="radio" aria-checked="false" data-n="autre">Autre</button>
-    </div>
-    <div id="persother" class="hidden"><label for="persn">Nombre de personnes</label><input id="persn" type="number" min="1" max="500" inputmode="numeric" placeholder="Ex. : 12"></div>
-
     <label id="modelabel">Retrait ou livraison ? *</label>
     <div class="chips two" role="radiogroup" aria-labelledby="modelabel" id="mode">
       <button type="button" role="radio" aria-checked="false" data-m="retrait">Retrait en boutique</button>
@@ -203,7 +208,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
       <textarea id="note" maxlength="1000"></textarea>
       <div id="ferr" class="err hidden" role="alert"></div>
       <div class="pricenote" style="margin-top:16px"><b>Des frais peuvent être ajoutés à votre commande</b> : frais de matériel, de personnalisation, d'emballage spécial, et de livraison si vous êtes livré. Le prix final vous sera confirmé par la pâtisserie avant validation.</div>
-      <p class="note" style="margin:10px 0 0">Annulation gratuite jusqu'à 5 jours avant la date prévue (voir les conditions).</p>
+      <p class="note" style="margin:10px 0 0"><b>Attention :</b> une fois votre commande validée, toute annulation entraîne des frais fixés par la pâtisserie (voir les conditions).</p>
       <p class="note" style="margin:6px 0 0">Vous avez accepté les <a href="conditions.html#cgv" target="_blank" rel="noopener">conditions de vente</a> en arrivant sur le site.</p>
       <p class="note">Votre commande sera confirmée par la pâtisserie. Si la date n'est pas possible, une autre date vous sera proposée sur la page de suivi.</p>
       <button type="submit" id="send" style="width:100%">Envoyer ma commande</button>
@@ -218,6 +223,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
       <p style="margin-bottom:0"><b>Votre QR code de commande</b></p>
       <div class="qrbox" id="qr"></div>
       <p class="note" style="margin:0 0 6px">Rappel : des frais (matériel, personnalisation, emballage spécial, livraison) peuvent être ajoutés. Le prix final s'affichera sur votre page de suivi.</p>
+      <p style="margin:0 0 4px">Ou donnez simplement votre code : <b id="code2" style="letter-spacing:.08em"></b></p>
       <p class="note" style="margin-top:0">Présentez-le au retrait ou à la livraison. Faites une capture d'écran pour le garder.</p>
       <p>Il est aussi sur votre page de suivi, où vous verrez quand la commande est validée :</p>
       <a class="btn" id="follow" href="#">Suivre ma commande</a>
@@ -231,6 +237,12 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
   <button type="button" id="go">Continuer</button>
 </div>
 
+<section class="wrap hidden" id="soutienzone" style="padding-bottom:10px">
+  <div class="soutien">
+    <div><h3>Soutenir Ezio Pâtisserie</h3><p>Vous aimez nos pâtisseries ? Vous pouvez nous soutenir avec le montant de votre choix. Merci ! 💛</p></div>
+    <a class="btn" id="soutienbtn" href="#" target="_blank" rel="noopener">Soutenir</a>
+  </div>
+</section>
 <footer class="wrap">Ezio Pâtisserie · Sennely<br><a href="conditions.html#cgv" target="_blank" rel="noopener">Conditions de vente</a> · <a href="conditions.html#confidentialite" target="_blank" rel="noopener">Confidentialité</a> · <a href="conditions.html#mentions" target="_blank" rel="noopener">Mentions légales</a></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
@@ -266,7 +278,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
 <script>
 {
   const $ = id => document.getElementById(id);
-  let allProducts = [], quality = "", products = [], cart = {}, settings = {delai_min_jours: 2, commandes_ouvertes: true};
+  let allProducts = [], quality = "", products = [], allOpts = [], cart = {}, settings = {delai_min_jours: 2, commandes_ouvertes: true};
 
   // Commandes déjà passées sur cet appareil
   try {
@@ -287,28 +299,32 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
       $("prods").innerHTML = '<div class="empty">' + (allProducts.length ? "Rien dans cette qualité pour l'instant." : "La carte arrive très bientôt !") + '</div>'; return;
     }
     $("prods").innerHTML = products.map(p => `
-      <div class="prod">
-        <div><h3>${esc(p.name)}</h3>${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
-          <div class="price">${eur(p.price)} <span class="muted" style="font-weight:400">/ ${esc(p.unit)}</span></div></div>
-        <div class="qty">
-          <button type="button" class="round" data-m="${esc(p.id)}" aria-label="Retirer un ${esc(p.name)}" ${cart[p.id] ? "" : "disabled"}>−</button>
-          <b>${cart[p.id] || 0}</b>
-          <button type="button" class="round" data-p="${esc(p.id)}" aria-label="Ajouter un ${esc(p.name)}">+</button>
+      <div class="prod2">
+        <h3>${esc(p.name)}</h3>${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
+        <div class="opts">${p.opts.map(o => `
+          <div class="opt">
+            <div>${o.persons ? `<b>${esc(o.persons)} pers.</b> · ` : ""}<span class="price">${eur(o.price)}</span>${o.persons ? "" : ` <span class="muted">/ ${esc(p.unit)}</span>`}</div>
+            <div class="qty">
+              <button type="button" class="round" data-m="${esc(o.key)}" aria-label="Retirer ${esc(p.name)}${o.persons ? " " + esc(o.persons) + " personnes" : ""}" ${cart[o.key] ? "" : "disabled"}>−</button>
+              <b>${cart[o.key] || 0}</b>
+              <button type="button" class="round" data-p="${esc(o.key)}" aria-label="Ajouter ${esc(p.name)}${o.persons ? " " + esc(o.persons) + " personnes" : ""}">+</button>
+            </div>
+          </div>`).join("")}
         </div>
       </div>`).join("");
-    const sel = products.filter(p => cart[p.id]);
-    const total = sel.reduce((s, p) => s + p.price * cart[p.id], 0);
-    const n = sel.reduce((s, p) => s + cart[p.id], 0);
+    const sel = allOpts.filter(o => cart[o.key]);
+    const total = sel.reduce((s, o) => s + o.price * cart[o.key], 0);
+    const n = sel.reduce((s, o) => s + cart[o.key], 0);
     $("bar").classList.toggle("hidden", !n || !$("done").classList.contains("hidden"));
     $("count").textContent = n + (n > 1 ? " articles" : " article");
     $("bartot").textContent = eur(total);
-    $("lines").innerHTML = sel.map(p => `<li><span>${cart[p.id]} × ${esc(p.name)}</span><span class="price">${eur(p.price * cart[p.id])}</span></li>`).join("")
+    $("lines").innerHTML = sel.map(o => `<li><span>${cart[o.key]} × ${esc(o.name)}${o.persons ? " (" + esc(o.persons) + " pers.)" : ""}</span><span class="price">${eur(o.price * cart[o.key])}</span></li>`).join("")
       || '<li class="muted">Aucun article choisi.</li>';
     $("tot").textContent = eur(total);
     if (!n) $("formzone").classList.add("hidden");
   }
 
-  const CGV_VERSION = "2026-12-01";
+  const CGV_VERSION = "2026-12-01b";
   let accepted = false;
   try { accepted = localStorage.getItem("cgv_ok") === CGV_VERSION; } catch (e) {}
   function startOrdering() {
@@ -326,7 +342,15 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
   function chooseQuality(q) {
     quality = q; cart = {};
     const key = q === "entreprise" ? "price_ent" : "price";
-    products = allProducts.filter(p => p[key] !== null && p[key] !== undefined).map(p => ({...p, price: Number(p[key])}));
+    const ok = v => v !== null && v !== undefined && v !== "";
+    products = allProducts.map(p => {
+      const sizes = Array.isArray(p.sizes) ? p.sizes : [];
+      const opts = sizes.length
+        ? sizes.filter(z => ok(z[key])).sort((x, y) => x.persons - y.persons).map(z => ({key: p.id + "|" + z.persons, persons: Number(z.persons), price: Number(z[key])}))
+        : (ok(p[key]) ? [{key: p.id + "|", persons: null, price: Number(p[key])}] : []);
+      return {...p, opts};
+    }).filter(p => p.opts.length);
+    allOpts = products.flatMap(p => p.opts.map(o => ({...o, name: p.name})));
     $("qlabel").textContent = q === "entreprise" ? "Qualité entreprise" : "Qualité maison";
     $("qualzone").classList.add("hidden"); $("carte").classList.remove("hidden"); $("formzone").classList.add("hidden");
     render(); window.scrollTo({top: 0});
@@ -340,14 +364,6 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     $("qualzone").classList.remove("hidden");
   });
 
-  let persons = "";
-  $("pers").addEventListener("click", e => {
-    const b = e.target.closest("button[data-n]"); if (!b) return;
-    persons = b.dataset.n;
-    $("pers").querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", x === b));
-    $("persother").classList.toggle("hidden", persons !== "autre");
-    if (persons === "autre") $("persn").focus();
-  });
   let mode = "";
   $("mode").addEventListener("click", e => {
     const b = e.target.closest("button[data-m]"); if (!b) return;
@@ -356,10 +372,6 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     $("addr").classList.toggle("hidden", mode !== "livraison");
     $("datelabel").textContent = mode === "livraison" ? "Date de livraison souhaitée *" : "Date de retrait souhaitée *";
   });
-  function personsValue() {
-    if (persons === "autre") { const n = parseInt($("persn").value); return n > 0 && n <= 500 ? String(n) : ""; }
-    return persons;
-  }
 
   $("prods").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
@@ -385,11 +397,10 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     e.preventDefault();
     const err = $("ferr"); err.classList.add("hidden");
     const name = $("name").value.trim(), phone = $("phone").value.trim(), date = $("date").value;
-    const items = Object.entries(cart).map(([id, qty]) => ({id, qty}));
+    const items = Object.entries(cart).map(([k, qty]) => { const [id, size] = k.split("|"); return {id, size: size ? Number(size) : null, qty}; });
     let msg = "";
     if (!items.length) msg = "Choisissez au moins une pâtisserie.";
     else if (!quality) msg = "Choisissez une qualité.";
-    else if (!personsValue()) msg = persons === "autre" ? "Indiquez le nombre de personnes." : "Choisissez pour combien de personnes.";
     else if (!mode) msg = "Choisissez retrait en boutique ou livraison.";
     else if (mode === "livraison" && (!$("street").value.trim() || !$("zip").value.trim() || !$("city").value.trim())) msg = "Indiquez l'adresse de livraison complète.";
     else if (!name) msg = "Indiquez votre nom.";
@@ -401,7 +412,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     if (msg) { err.textContent = msg; err.classList.remove("hidden"); return; }
     $("send").disabled = true; $("send").textContent = "Envoi…";
     const { data, error } = await db.rpc("place_order", {
-      p_code: accessCode, p_quality: quality, p_persons: personsValue(), p_mode: mode,
+      p_code: accessCode, p_quality: quality, p_mode: mode,
       p_address: mode === "livraison" ? {street: $("street").value.trim(), zip: $("zip").value.trim(), city: $("city").value.trim(), info: $("addrinfo").value.trim()} : null,
       p_name: name, p_phone: phone, p_email: $("email").value.trim(), p_date: date,
       p_time: $("time").value, p_note: $("note").value.trim(), p_items: items
@@ -413,7 +424,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
       mine.push({code: data.code, token: data.token});
       localStorage.setItem("mes_commandes", JSON.stringify(mine.slice(-20)));
     } catch (e) {}
-    $("code").textContent = data.code;
+    $("code").textContent = data.code; $("code2").textContent = data.code;
     $("qr").innerHTML = qrSvg(siteBase + "admin.html?r=" + data.token);
     $("follow").href = "suivi.html?t=" + encodeURIComponent(data.token);
     cart = {};
@@ -449,6 +460,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     if (!data || !data.ok) { locked(); return; }
     settings = data.settings;
     if (settings.infos) $("infos").textContent = settings.infos;
+    if (/^https:\/\//.test(settings.soutien_url || "")) { $("soutienbtn").href = settings.soutien_url; $("soutienzone").classList.remove("hidden"); }
     if (settings.telephone) $("tel").textContent = "Une question ? " + settings.telephone;
     allProducts = data.products || [];
     setDateMin();

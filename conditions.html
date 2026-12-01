@@ -105,6 +105,20 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .gate h2{color:var(--rasp)}
 .gl{padding-left:20px;margin:10px 0}
 .gl li{margin:8px 0}
+.prod2{padding:16px 0;border-bottom:1px solid var(--line)}
+.prod2:last-child{border-bottom:0}
+.prod2 .d{color:var(--soft);font-size:14px;margin-top:2px}
+.opts{margin-top:8px;display:grid;gap:6px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
+.szhead,.szrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center}
+.szhead{font-size:13px;font-weight:600;color:var(--soft);margin-bottom:4px}
+.szrow{margin-bottom:6px}
+.szrow input{padding:8px}
+.cam{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1/1;max-width:420px;margin:0 auto}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.camframe{position:absolute;inset:18%;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.soutien{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--pist);color:var(--pist-ink);border-radius:18px;padding:16px 18px}
+.soutien h3{margin:0 0 4px}.soutien p{margin:0;max-width:46ch}
 </style>
 <style>
 .doc{max-width:720px}
@@ -166,13 +180,10 @@ table.fees td:last-child{text-align:right;font-weight:600;white-space:nowrap}
     </ul>
 
     <h3>6. Annulation</h3>
-    <p>Le client peut annuler sa commande en contactant la pâtisserie. Des frais d'annulation s'appliquent selon le moment de l'annulation, calculés sur le prix final de la commande :</p>
-    <table class="fees">
-      <tr><td>Plus de 5 jours avant la date prévue</td><td>Gratuit</td></tr>
-      <tr><td>Entre 5 jours et 48 heures avant</td><td>50 % du prix</td></tr>
-      <tr><td>Moins de 48 heures avant, ou commande non retirée</td><td>100 % du prix</td></tr>
-    </table>
-    <p>Les frais de matériel, de personnalisation et d'emballage spécial déjà engagés peuvent être facturés en totalité dès que la préparation a commencé.</p>
+    <p>Tant que la commande n'a pas été validée par la pâtisserie, le client peut l'annuler sans frais. De même, si le client refuse une nouvelle date proposée par la pâtisserie, la commande est annulée sans frais.</p>
+    <p><b>Une fois la commande validée, toute annulation entraîne des frais d'annulation.</b> Leur montant est <b>fixé par Ezio Pâtisserie</b>, au cas par cas, selon la commande et le moment de l'annulation (ingrédients achetés, préparation commencée, personnalisation, matériel réservé…). Il peut aller jusqu'au prix total de la commande.</p>
+    <p>Le montant des frais d'annulation est communiqué au client sur sa page de suivi. Une commande validée qui n'est pas retirée ou réceptionnée à la date prévue est due en totalité.</p>
+    <p>Pour annuler, le client contacte directement la pâtisserie.</p>
 
     <h3>7. Droit de rétractation</h3>
     <p>Conformément à l'article L221-28 du Code de la consommation, le droit de rétractation ne s'applique pas aux denrées périssables ni aux produits confectionnés selon les demandes du client.</p>

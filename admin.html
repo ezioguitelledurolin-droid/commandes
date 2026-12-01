@@ -105,6 +105,20 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .gate h2{color:var(--rasp)}
 .gl{padding-left:20px;margin:10px 0}
 .gl li{margin:8px 0}
+.prod2{padding:16px 0;border-bottom:1px solid var(--line)}
+.prod2:last-child{border-bottom:0}
+.prod2 .d{color:var(--soft);font-size:14px;margin-top:2px}
+.opts{margin-top:8px;display:grid;gap:6px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
+.szhead,.szrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center}
+.szhead{font-size:13px;font-weight:600;color:var(--soft);margin-bottom:4px}
+.szrow{margin-bottom:6px}
+.szrow input{padding:8px}
+.cam{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1/1;max-width:420px;margin:0 auto}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.camframe{position:absolute;inset:18%;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.soutien{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--pist);color:var(--pist-ink);border-radius:18px;padding:16px 18px}
+.soutien h3{margin:0 0 4px}.soutien p{margin:0;max-width:46ch}
 </style>
 </head>
 <body>
@@ -127,6 +141,28 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
   </section>
 
   <section id="app" class="hidden">
+    <button class="big" id="remisebtn" style="margin-bottom:14px">📦 Remettre une commande</button>
+    <div id="remise" class="card hidden" style="margin-bottom:20px">
+      <h2>Remettre une commande</h2>
+      <p class="note" style="margin:4px 0 12px">Scanne le QR code du client, ou entre le code de commande qu'il te donne.</p>
+      <div class="chips two" role="tablist">
+        <button type="button" role="tab" aria-checked="false" data-r="scan">📷 Scanner le QR</button>
+        <button type="button" role="tab" aria-checked="false" data-r="code">⌨️ Entrer le code</button>
+      </div>
+      <div id="rscan" class="hidden" style="margin-top:14px">
+        <div class="cam"><video id="rvideo" playsinline muted></video><div class="camframe"></div></div>
+        <p class="note" id="rcamnote" style="text-align:center">Vise le QR code du client…</p>
+        <div class="actions" style="justify-content:center">
+          <label class="btn ghost small" style="min-height:38px">📸 Prendre une photo du QR<input type="file" id="rphoto" accept="image/*" capture="environment" hidden></label>
+        </div>
+      </div>
+      <form id="rcode" class="hidden" style="margin-top:14px" novalidate>
+        <label for="rcodein">Code de commande</label>
+        <div style="display:flex;gap:8px"><input id="rcodein" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="Ex. : K7P2QM" style="text-transform:uppercase;letter-spacing:.15em;font-size:20px"><button type="submit">Chercher</button></div>
+      </form>
+      <div id="rerr" class="err hidden" role="alert"></div>
+      <button type="button" class="small ghost" id="rclose" style="margin-top:12px">Fermer</button>
+    </div>
     <div id="scan" class="hidden" style="margin-bottom:20px"></div>
     <div class="tabs" role="toolbar">
       <button data-t="todo" aria-pressed="true">À traiter <span id="ntodo"></span></button>
@@ -145,12 +181,24 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
           <input type="hidden" id="pid">
           <label for="pn">Nom *</label><input id="pn" maxlength="120">
           <label for="pd">Description</label><input id="pd" maxlength="500">
-          <div class="row">
-            <div><label for="pp">Prix qualité maison (€ TTC)</label><input id="pp" type="number" step="0.01" min="0" inputmode="decimal"></div>
-            <div><label for="pe">Prix qualité entreprise (€ TTC)</label><input id="pe" type="number" step="0.01" min="0" inputmode="decimal"></div>
+          <label for="pmode">Comment le client choisit ?</label>
+          <select id="pmode"><option value="sizes">Par taille (nombre de personnes)</option><option value="simple">Prix unique, sans taille</option></select>
+
+          <div id="sizesbox">
+            <p class="note" style="margin:10px 0 6px">Une ligne par taille. Laisse un prix vide si la taille n'existe pas dans cette qualité. Une taille sans aucun prix n'est pas proposée.</p>
+            <div class="szhead"><span>Personnes</span><span>Prix maison (€)</span><span>Prix entreprise (€)</span><span></span></div>
+            <div id="szrows"></div>
+            <button type="button" class="small ghost" id="szadd" style="margin-top:8px">+ Ajouter une taille</button>
           </div>
-          <p class="note" style="margin:6px 0 0">Laisse un prix vide si le produit n'existe pas dans cette qualité.</p>
-          <label for="pu">Vendu à la / au</label><input id="pu" value="pièce" maxlength="40">
+
+          <div id="simplebox" class="hidden">
+            <div class="row">
+              <div><label for="pp">Prix qualité maison (€ TTC)</label><input id="pp" type="number" step="0.01" min="0" inputmode="decimal"></div>
+              <div><label for="pe">Prix qualité entreprise (€ TTC)</label><input id="pe" type="number" step="0.01" min="0" inputmode="decimal"></div>
+            </div>
+            <p class="note" style="margin:6px 0 0">Laisse un prix vide si le produit n'existe pas dans cette qualité.</p>
+            <label for="pu">Vendu à la / au</label><input id="pu" value="pièce" maxlength="40">
+          </div>
           <div class="row">
             <div><label for="ps">Ordre d'affichage</label><input id="ps" type="number" value="0"></div>
             <div><label for="pa">Visible sur le site</label><select id="pa"><option value="1">Oui</option><option value="0">Non (masqué)</option></select></div>
@@ -179,6 +227,8 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
         <label for="sd">Délai minimum (jours avant le retrait)</label><input id="sd" type="number" min="0" max="60">
         <label for="si">Texte d'accueil / horaires</label><textarea id="si" maxlength="600"></textarea>
         <label for="st">Téléphone affiché</label><input id="st" maxlength="30">
+        <label for="ssu">Lien « Soutenir Ezio Pâtisserie » (PayPal, Stripe…)</label><input id="ssu" type="url" maxlength="300" placeholder="https://paypal.me/…" inputmode="url" autocapitalize="off">
+        <p class="note" style="margin:4px 0 0">Laisse vide pour cacher le bouton « Soutenir ». Le lien doit commencer par https://</p>
         <div id="serr" class="err hidden" role="alert"></div>
         <div class="actions"><button type="submit">Enregistrer</button><span id="sok" class="note"></span></div>
       </form>
@@ -186,6 +236,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
   </section>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 // Configuration publique (clé "publishable" : faite pour être dans le navigateur)
@@ -274,31 +325,127 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
   });
 
   // ---------- Commandes ----------
-  const scanToken = (new URLSearchParams(location.search).get("r") || "").trim();
+  const isToken = t => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t);
+  let scanSel = null;
+  { const t = (new URLSearchParams(location.search).get("r") || "").trim(); if (isToken(t)) scanSel = {f: "token", v: t}; }
+  function scanFind() { return scanSel && orders.find(x => x[scanSel.f] === scanSel.v); }
   function renderScan() {
-    if (!/^[0-9a-f-]{36}$/i.test(scanToken)) return;
-    const o = orders.find(x => x.token === scanToken);
+    if (!scanSel) return;
+    const o = scanFind();
     const box = $("scan"); box.classList.remove("hidden");
-    if (!o) { box.innerHTML = '<div class="card err" style="margin:0"><h3>QR code inconnu</h3><p style="margin:6px 0 0">Aucune commande ne correspond à ce QR code.</p></div>'; return; }
+    if (!o) {
+      box.innerHTML = `<div class="card err" style="margin:0"><h3>${scanSel.f === "code" ? "Code inconnu" : "QR code inconnu"}</h3><p style="margin:6px 0 0">Aucune commande ne correspond${scanSel.f === "code" ? " au code " + esc(scanSel.v) : " à ce QR code"}.</p><button class="small ghost" id="closescan" style="margin-top:10px">Fermer</button></div>`;
+      $("closescan").onclick = closeScan; return;
+    }
     let warn = "", btn = "";
-    if (o.status === "retiree") warn = `<div class="ok">✓ Commande déjà remise.</div>`;
+    if (o.status === "retiree") warn = `<div class="ok">✓ Commande remise au client.</div>`;
     else if (o.status === "annulee") warn = `<div class="err" style="margin:0 0 10px">⚠️ Cette commande est annulée.</div>`;
     else {
       if (["en_attente", "autre_date"].includes(o.status)) warn = `<div class="err" style="margin:0 0 10px">⚠️ Attention : cette commande n'a pas encore été validée.</div>`;
       btn = `<button class="big" data-a="done">Confirmer la remise</button>`;
     }
-    box.innerHTML = `<h2 style="margin-bottom:10px">Commande scannée</h2>${warn}` +
-      cardHtml(o).replace('<div class="actions">', `<div class="actions">${btn}`) +
+    box.innerHTML = `<h2 style="margin-bottom:10px">${scanSel.f === "code" ? "Commande " + esc(scanSel.v) : "Commande scannée"}</h2>${warn}` +
+      `<article class="card" style="margin-bottom:10px" data-id="${esc(o.id)}"><h3>${esc(o.customer_name)}</h3>
+        <ul class="lines" style="margin-top:6px">${(o.items || []).map(i => `<li><span>${esc(i.qty)} × ${esc(i.name)}</span></li>`).join("")}</ul>
+        <div class="total"><span>Total à payer</span><span>${eur(orderTotal(o))}</span></div>
+        ${btn ? `<div style="margin-top:12px">${btn}</div>` : ""}<div class="oerr err hidden" role="alert"></div></article>
+      <details><summary class="note" style="cursor:pointer;margin:4px 0 8px">Voir tout le détail de la commande</summary>${cardHtml(o)}</details>` +
       `<button class="small ghost" id="closescan" style="margin-top:4px">Fermer</button>`;
-    $("closescan").onclick = () => { box.classList.add("hidden"); try { history.replaceState(null, "", location.pathname); } catch (e) {} };
+    $("closescan").onclick = closeScan;
   }
+  function closeScan() {
+    scanSel = null; $("scan").classList.add("hidden");
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+  }
+  async function openOrderBy(f, v) {
+    scanSel = {f, v};
+    if (!scanFind()) {
+      const r = await db.from("orders").select("*").eq(f, v).maybeSingle();
+      if (r.data) orders.push(r.data);
+    }
+    renderScan();
+    $("scan").scrollIntoView({behavior: "smooth", block: "start"});
+  }
+
+  // ---------- Remise : scan QR ou code ----------
+  let stream = null, raf = 0;
+  const cv = document.createElement("canvas"), cx = cv.getContext("2d", {willReadFrequently: true});
+  function rErr(m) { $("rerr").textContent = m; $("rerr").classList.toggle("hidden", !m); }
+  function stopCam() {
+    cancelAnimationFrame(raf); raf = 0;
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    $("rvideo").srcObject = null;
+  }
+  function decode(img, w, h) {
+    const s = Math.min(1, 800 / Math.max(w, h)); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+    cx.drawImage(img, 0, 0, cv.width, cv.height);
+    const d = cx.getImageData(0, 0, cv.width, cv.height);
+    const r = typeof jsQR === "function" ? jsQR(d.data, cv.width, cv.height) : null;
+    return r && r.data ? r.data : "";
+  }
+  function handleText(t) {
+    t = String(t || "").trim(); let tok = "";
+    try { tok = new URL(t).searchParams.get("r") || ""; } catch (e) {}
+    if (!tok && isToken(t)) tok = t;
+    if (isToken(tok)) { closeRemise(); openOrderBy("token", tok); return true; }
+    const c = t.toUpperCase();
+    if (/^[A-Z0-9]{6}$/.test(c)) { closeRemise(); openOrderBy("code", c); return true; }
+    rErr("Ce QR code n'est pas un QR code de commande."); return false;
+  }
+  async function startCam() {
+    rErr(""); $("rcamnote").textContent = "Vise le QR code du client…";
+    if (typeof jsQR !== "function") { rErr("Le lecteur de QR code n'a pas pu se charger. Vérifie ta connexion, ou entre le code."); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { $("rcamnote").textContent = "Caméra indisponible ici : utilise « Prendre une photo du QR »."; return; }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}, audio: false});
+      const v = $("rvideo"); v.srcObject = stream; await v.play();
+      const tick = () => {
+        if (!stream) return;
+        if (v.readyState >= 2 && v.videoWidth) {
+          const t = decode(v, v.videoWidth, v.videoHeight);
+          if (t) { if (navigator.vibrate) navigator.vibrate(80); if (handleText(t)) return; }
+        }
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch (e) {
+      $("rcamnote").textContent = "Accès à la caméra refusé : autorise-le dans Safari, ou utilise « Prendre une photo du QR ».";
+    }
+  }
+  function setRMode(m) {
+    document.querySelectorAll("#remise [data-r]").forEach(b => b.setAttribute("aria-checked", b.dataset.r === m));
+    $("rscan").classList.toggle("hidden", m !== "scan"); $("rcode").classList.toggle("hidden", m !== "code");
+    rErr("");
+    if (m === "scan") startCam(); else { stopCam(); $("rcodein").focus(); }
+  }
+  function closeRemise() { stopCam(); $("remise").classList.add("hidden"); $("remisebtn").classList.remove("hidden"); }
+  $("remisebtn").addEventListener("click", () => { $("remise").classList.remove("hidden"); $("remisebtn").classList.add("hidden"); setRMode("scan"); });
+  $("rclose").addEventListener("click", closeRemise);
+  document.querySelector("#remise .chips").addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (b) setRMode(b.dataset.r); });
+  $("rcode").addEventListener("submit", e => {
+    e.preventDefault();
+    const c = $("rcodein").value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (c.length !== 6) { rErr("Le code fait 6 caractères (lettres et chiffres)."); return; }
+    $("rcodein").value = ""; handleText(c);
+  });
+  $("rphoto").addEventListener("change", e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return;
+    const img = new Image(), url = URL.createObjectURL(f);
+    img.onload = () => {
+      const t = decode(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(url);
+      if (t) handleText(t); else rErr("Aucun QR code trouvé sur la photo. Réessaie de plus près, bien à plat.");
+    };
+    img.onerror = () => rErr("Impossible de lire cette photo.");
+    img.src = url;
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopCam(); });
 
   async function loadOrders() {
     const { data, error } = await db.from("orders").select("*").order("created_at", {ascending: false}).limit(500);
     if (error) { $("orders").innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
     orders = data || [];
-    if (/^[0-9a-f-]{36}$/i.test(scanToken) && !orders.some(x => x.token === scanToken)) {
-      const r = await db.from("orders").select("*").eq("token", scanToken).maybeSingle();
+    if (scanSel && !scanFind()) {
+      const r = await db.from("orders").select("*").eq(scanSel.f, scanSel.v).maybeSingle();
       if (r.data) orders.push(r.data);
     }
     renderScan();
@@ -321,7 +468,8 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     L.push("Bonne nouvelle : votre commande " + o.code + " chez Ezio Pâtisserie est confirmée !", "");
     L.push((lv ? "Livraison" : "Retrait en boutique") + " : " + frDate(o.final_date || o.preferred_date) + (o.preferred_time ? " (" + o.preferred_time + ")" : ""));
     if (lv) L.push("Adresse : " + [ad.street, [ad.zip, ad.city].join(" ")].join(", ") + (ad.info ? " – " + ad.info : ""));
-    L.push("Pour : " + o.persons + " personnes", "", "Votre commande :");
+    if (o.persons) L.push("Pour : " + o.persons + " personnes");
+    L.push("", "Votre commande :");
     (o.items || []).forEach(i => L.push("- " + i.qty + " × " + i.name));
     L.push("", "Prix :");
     L.push("- Gâteaux : " + eur(o.final_total ?? o.total));
@@ -360,7 +508,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
           <div class="fees">${FEES.map(([k, l]) => `<div><label>${l} (€)</label><input class="fx" data-k="${k}" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(o[k] ?? "")}" placeholder="Aucun"></div>`).join("")}</div>
           <div class="total"><span>Total à payer</span><span class="ptot">${eur(orderTotal({...o, final_total: fin}))}</span></div>
           <div class="actions" style="margin-top:6px"><button class="small ghost" data-a="saveprice">Enregistrer le prix</button><span class="note psaved">${o.final_total !== null ? "Prix confirmé au client" : "Prix pas encore confirmé"}</span></div>
-        </div>` : `<div class="total"><span>Total</span><span>${eur(orderTotal(o))}</span></div>`;
+        </div>` : o.status === "annulee" ? "" : `<div class="total"><span>Total</span><span>${eur(orderTotal(o))}</span></div>`;
       return `<article class="card" style="margin-bottom:12px" data-id="${esc(o.id)}">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
           <h3>${esc(o.customer_name)} <span class="muted" style="font-size:15px">· ${esc(o.code)}</span></h3>
@@ -369,7 +517,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
         <p style="margin:6px 0">${o.status === "autre_date"
           ? `Demandé : ${esc(frDate(o.preferred_date))} → proposé : <b>${esc(frDate(o.proposed_date))}</b>`
           : `${o.mode === "livraison" ? "Livraison" : "Retrait"} : <b>${esc(frDate(d))}</b>`}${o.preferred_time ? " · " + esc(o.preferred_time) : ""}</p>
-        <p style="margin:0 0 6px">👥 <b>${esc(o.persons || "?")} personnes</b> · ${o.mode === "livraison" ? "🚚 Livraison" : "🏪 Retrait en boutique"}</p>
+        <p style="margin:0 0 6px">${o.persons ? `👥 <b>${esc(o.persons)} personnes</b> · ` : ""}${o.mode === "livraison" ? "🚚 Livraison" : "🏪 Retrait en boutique"}</p>
         ${o.mode === "livraison" ? `<p class="note" style="margin:0 0 6px">📍 <a href="https://maps.google.com/?q=${encodeURIComponent(addrTxt)}">${esc(addrTxt)}</a>${addr.info ? " · " + esc(addr.info) : ""}</p>` : ""}
         <p class="note" style="margin:0">📞 <a href="tel:${esc(String(o.phone).replace(/[^\d+]/g, ""))}">${esc(o.phone)}</a>${o.email ? " · " + esc(o.email) : ""}</p>
         <ul class="lines" style="margin-top:8px">${(o.items || []).map(i => `<li><span>${esc(i.qty)} × ${esc(i.name)}</span><span class="price">${eur(i.price * i.qty)}</span></li>`).join("")}</ul>
@@ -382,6 +530,17 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
           <a class="btn ghost small" style="min-height:38px" href="${esc(smsLink(o, "Bonjour, voici le suivi de votre commande " + o.code + " chez Ezio Pâtisserie : " + link))}">SMS au client</a>
           <button class="small ghost" data-a="copy" data-link="${esc(link)}">Copier le lien de suivi</button>
         </div>
+        ${["validee", "prete"].includes(o.status) ? `<div class="cancelbox pricebox hidden">
+          <label>Frais d'annulation à facturer au client (€)</label>
+          <input class="cfee" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Ex. : ${esc(Math.round(orderTotal(o) / 2))}">
+          <p class="note" style="margin:6px 0 0">Le client verra ce montant sur sa page de suivi. Laisse vide pour annuler sans frais.</p>
+          <div class="actions"><button class="small" data-a="docancel">Confirmer l'annulation</button></div>
+        </div>` : ""}
+        ${o.status === "annulee" ? `<div class="pricebox">
+          <label>Frais d'annulation (€)</label>
+          <input class="cfee" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(o.fee_annulation ?? "")}" placeholder="Aucun">
+          <div class="actions"><button class="small ghost" data-a="savecancelfee">Enregistrer</button></div>
+        </div>` : ""}
         <div class="other hidden" style="margin-top:12px">
           <div class="row"><div><label>Nouvelle date</label><input type="date" class="od"></div>
           <div><label>Message au client (facultatif)</label><input class="om" maxlength="1000" placeholder="Ex. : complet ce jour-là, désolé !"></div></div>
@@ -439,8 +598,15 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     if (a === "ready") return upd(o.id, {status: "prete"}, card);
     if (a === "done") return upd(o.id, {status: "retiree"}, card);
     if (a === "cancel") {
+      if (["validee", "prete"].includes(o.status)) { card.querySelector(".cancelbox").classList.toggle("hidden"); return; }
       if (b.dataset.sure) return upd(o.id, {status: "annulee"}, card);
       b.dataset.sure = 1; b.textContent = "Sûr ? Toucher encore"; return;
+    }
+    if (a === "docancel" || a === "savecancelfee") {
+      const v = String(card.querySelector(".cfee").value).trim().replace(",", ".");
+      const fee = v === "" ? null : Number(v);
+      if (fee !== null && !(fee >= 0)) { const er = card.querySelector(".oerr"); er.textContent = "Montant invalide."; er.classList.remove("hidden"); return; }
+      return upd(o.id, a === "docancel" ? {status: "annulee", fee_annulation: fee} : {fee_annulation: fee}, card);
     }
     if (a === "other") {
       const box = card.querySelector(".other"); box.classList.toggle("hidden");
@@ -491,21 +657,42 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
       <div class="prod" data-id="${esc(p.id)}">
         <div><h3>${esc(p.name)} ${p.active ? "" : '<span class="pill annulee">Masqué</span>'}</h3>
           ${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
-          <div class="note">Maison : <b>${p.price === null ? "—" : eur(p.price)}</b> · Entreprise : <b>${p.price_ent === null ? "—" : eur(p.price_ent)}</b> <span>/ ${esc(p.unit)}</span></div></div>
+          ${Array.isArray(p.sizes) && p.sizes.length
+            ? `<div class="note">${p.sizes.map(z => `<b>${esc(z.persons)} pers.</b> : ${z.price === null ? "—" : eur(z.price)} / ${z.price_ent === null ? "—" : eur(z.price_ent)}`).join("<br>")}<br><span>(maison / entreprise)</span></div>`
+            : `<div class="note">Maison : <b>${p.price === null ? "—" : eur(p.price)}</b> · Entreprise : <b>${p.price_ent === null ? "—" : eur(p.price_ent)}</b> <span>/ ${esc(p.unit)}</span></div>`}</div>
         <div class="actions" style="margin:0"><button class="small ghost" data-e="edit">Modifier</button><button class="small ghost" data-e="del">Supprimer</button></div>
       </div>`).join("") : '<div class="empty">Aucun produit. Ajoute ta première pâtisserie ci-dessus.</div>';
   }
+  function szRow(z = {}) {
+    const d = document.createElement("div"); d.className = "szrow";
+    d.innerHTML = `<input class="szp" type="number" min="1" max="500" inputmode="numeric" aria-label="Nombre de personnes" placeholder="Pers.">
+      <input class="szm" type="number" step="0.01" min="0" inputmode="decimal" aria-label="Prix maison" placeholder="—">
+      <input class="sze" type="number" step="0.01" min="0" inputmode="decimal" aria-label="Prix entreprise" placeholder="—">
+      <button type="button" class="round szdel" aria-label="Supprimer cette taille">×</button>`;
+    d.querySelector(".szp").value = z.persons ?? ""; d.querySelector(".szm").value = z.price ?? ""; d.querySelector(".sze").value = z.price_ent ?? "";
+    $("szrows").appendChild(d);
+  }
+  function setSizes(list) { $("szrows").innerHTML = ""; list.forEach(szRow); }
+  function setPMode(m) { $("pmode").value = m; $("sizesbox").classList.toggle("hidden", m !== "sizes"); $("simplebox").classList.toggle("hidden", m === "sizes"); }
+  $("pmode").addEventListener("change", () => { setPMode($("pmode").value); if ($("pmode").value === "sizes" && !$("szrows").children.length) setSizes([{persons: 4}, {persons: 6}, {persons: 8}]); });
+  $("szadd").addEventListener("click", () => { szRow(); $("szrows").lastElementChild.querySelector(".szp").focus(); });
+  $("szrows").addEventListener("click", e => { const b = e.target.closest(".szdel"); if (b) b.closest(".szrow").remove(); });
+
   function resetPF() {
     $("pid").value = ""; $("pn").value = ""; $("pd").value = ""; $("pp").value = ""; $("pe").value = ""; $("pu").value = "pièce"; $("ps").value = "0"; $("pa").value = "1";
+    setPMode("sizes"); setSizes([{persons: 4}, {persons: 6}, {persons: 8}]);
     $("pftitle").textContent = "Ajouter un produit"; $("pcancel").classList.add("hidden"); showErr("perr", "");
   }
   $("pcancel").addEventListener("click", resetPF);
+  resetPF();
   $("plist").addEventListener("click", async e => {
     const b = e.target.closest("button[data-e]"); if (!b) return;
     const p = products.find(x => x.id === b.closest(".prod").dataset.id); if (!p) return;
     if (b.dataset.e === "edit") {
       $("pid").value = p.id; $("pn").value = p.name; $("pd").value = p.description; $("pp").value = p.price ?? ""; $("pe").value = p.price_ent ?? "";
       $("pu").value = p.unit; $("ps").value = p.sort; $("pa").value = p.active ? "1" : "0";
+      const sz = Array.isArray(p.sizes) ? p.sizes : [];
+      setPMode(sz.length ? "sizes" : "simple"); setSizes(sz.length ? [...sz].sort((x, y) => x.persons - y.persons) : [{persons: 4}, {persons: 6}, {persons: 8}]);
       $("pftitle").textContent = "Modifier « " + p.name + " »"; $("pcancel").classList.remove("hidden");
       $("pf").scrollIntoView({behavior: "smooth"});
     }
@@ -520,10 +707,25 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     e.preventDefault();
     const num = v => { v = String(v).trim().replace(",", "."); return v === "" ? null : Number(v); };
     const row = {name: $("pn").value.trim(), description: $("pd").value.trim(), price: num($("pp").value), price_ent: num($("pe").value),
-      unit: $("pu").value.trim() || "pièce", sort: parseInt($("ps").value) || 0, active: $("pa").value === "1"};
+      unit: $("pu").value.trim() || "pièce", sort: parseInt($("ps").value) || 0, active: $("pa").value === "1", sizes: []};
     if (!row.name) return showErr("perr", "Le nom est obligatoire.");
-    if (row.price === null && row.price_ent === null) return showErr("perr", "Mets au moins un prix (maison ou entreprise).");
-    if ((row.price !== null && !(row.price >= 0)) || (row.price_ent !== null && !(row.price_ent >= 0))) return showErr("perr", "Prix invalide.");
+    if ($("pmode").value === "sizes") {
+      const seen = new Set();
+      for (const r of $("szrows").querySelectorAll(".szrow")) {
+        const pers = num(r.querySelector(".szp").value), pm = num(r.querySelector(".szm").value), pe = num(r.querySelector(".sze").value);
+        if (pm === null && pe === null) continue;
+        if (!(pers >= 1 && pers <= 500) || !Number.isInteger(pers)) return showErr("perr", "Indique un nombre de personnes valide sur chaque ligne.");
+        if (seen.has(pers)) return showErr("perr", "La taille " + pers + " pers. est en double.");
+        if ((pm !== null && !(pm >= 0)) || (pe !== null && !(pe >= 0))) return showErr("perr", "Prix invalide pour " + pers + " pers.");
+        seen.add(pers); row.sizes.push({persons: pers, price: pm, price_ent: pe});
+      }
+      if (!row.sizes.length) return showErr("perr", "Ajoute au moins une taille avec un prix.");
+      row.sizes.sort((x, y) => x.persons - y.persons);
+      row.price = null; row.price_ent = null; row.unit = "gâteau";
+    } else {
+      if (row.price === null && row.price_ent === null) return showErr("perr", "Mets au moins un prix (maison ou entreprise).");
+      if ((row.price !== null && !(row.price >= 0)) || (row.price_ent !== null && !(row.price_ent >= 0))) return showErr("perr", "Prix invalide.");
+    }
     const id = $("pid").value;
     const { error } = id ? await db.from("products").update(row).eq("id", id) : await db.from("products").insert(row);
     if (error) return showErr("perr", errMsg(error));
@@ -541,7 +743,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     const { data } = await db.from("settings").select("*").eq("id", 1).maybeSingle();
     if (!data) return;
     $("so").value = data.commandes_ouvertes ? "1" : "0"; $("sd").value = data.delai_min_jours;
-    $("si").value = data.infos; $("st").value = data.telephone;
+    $("si").value = data.infos; $("st").value = data.telephone; $("ssu").value = data.soutien_url || "";
     code = data.code_acces; showLink();
   }
   $("copylink").addEventListener("click", async () => {
@@ -561,9 +763,11 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
   });
   $("sf").addEventListener("submit", async e => {
     e.preventDefault(); showErr("serr", ""); $("sok").textContent = "";
+    const su = $("ssu").value.trim();
+    if (su && !/^https:\/\/\S+$/.test(su)) return showErr("serr", "Le lien Soutenir doit commencer par https:// (ex. : https://paypal.me/tonnom).");
     const { error } = await db.from("settings").update({
       commandes_ouvertes: $("so").value === "1", delai_min_jours: Math.max(0, Math.min(60, parseInt($("sd").value) || 0)),
-      infos: $("si").value.trim(), telephone: $("st").value.trim(), updated_at: new Date().toISOString()
+      infos: $("si").value.trim(), telephone: $("st").value.trim(), soutien_url: $("ssu").value.trim(), updated_at: new Date().toISOString()
     }).eq("id", 1);
     if (error) return showErr("serr", errMsg(error));
     $("sok").textContent = "Enregistré ✓";

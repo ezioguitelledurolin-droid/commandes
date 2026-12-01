@@ -105,6 +105,20 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .gate h2{color:var(--rasp)}
 .gl{padding-left:20px;margin:10px 0}
 .gl li{margin:8px 0}
+.prod2{padding:16px 0;border-bottom:1px solid var(--line)}
+.prod2:last-child{border-bottom:0}
+.prod2 .d{color:var(--soft);font-size:14px;margin-top:2px}
+.opts{margin-top:8px;display:grid;gap:6px}
+.opt{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
+.szhead,.szrow{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:center}
+.szhead{font-size:13px;font-weight:600;color:var(--soft);margin-bottom:4px}
+.szrow{margin-bottom:6px}
+.szrow input{padding:8px}
+.cam{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:1/1;max-width:420px;margin:0 auto}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.camframe{position:absolute;inset:18%;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.soutien{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--pist);color:var(--pist-ink);border-radius:18px;padding:16px 18px}
+.soutien h3{margin:0 0 4px}.soutien p{margin:0;max-width:46ch}
 </style>
 <style>
 .hero{background:var(--rasp);color:var(--rasp-ink);padding:24px max(5vw,16px) 64px}
@@ -214,7 +228,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
         <p class="note" style="margin:6px 0 0">Prix indicatif. Le prix final (selon le nombre de personnes${o.mode === "livraison" ? ", les frais de livraison" : ""}
         et d'éventuels frais de matériel, de personnalisation ou d'emballage spécial) s'affichera ici dès que la pâtisserie l'aura confirmé.</p>`;
     }
-    const rows = [[`Gâteaux pour ${esc(o.persons)} personnes`, eur(o.final_total)]];
+    const rows = [[o.persons ? `Gâteaux pour ${esc(o.persons)} personnes` : "Gâteaux", eur(o.final_total)]];
     if (o.mode === "livraison") rows.push(["Frais de livraison", o.delivery_fee !== null ? eur(o.delivery_fee) : "à confirmer"]);
     FEES.forEach(([k, l]) => { if (o[k] !== null && o[k] !== undefined) rows.push([l, eur(o[k])]); });
     return `<details><summary class="note" style="cursor:pointer;margin-bottom:6px">Voir le détail de la carte</summary>${items}</details>
@@ -243,7 +257,9 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
         <div class="actions"><button id="yes">Accepter le ${esc(frDate(o.proposed_date))}</button><button class="ghost" id="no">Refuser et annuler</button></div>
         <div id="aerr" class="err hidden" role="alert"></div></div>`;
     if (o.status === "prete") alert = `<div class="alert okk"><p><b>${lv ? "Votre commande part en livraison." : "Votre commande est prête, vous pouvez venir la chercher."}</b> Pensez à présenter votre QR code.</p></div>`;
-    if (o.status === "annulee") alert = `<div class="alert grey"><p>Cette commande est annulée. Pour toute question, contactez la pâtisserie.</p></div>`;
+    if (o.status === "annulee") alert = o.fee_annulation !== null && o.fee_annulation !== undefined && Number(o.fee_annulation) > 0
+      ? `<div class="alert warn"><p>Cette commande est annulée. <b>Frais d'annulation à régler : ${eur(o.fee_annulation)}</b>, fixés par la pâtisserie conformément aux <a href="conditions.html#cgv">conditions de vente</a>.</p></div>`
+      : `<div class="alert grey"><p>Cette commande est annulée. Pour toute question, contactez la pâtisserie.</p></div>`;
 
     $("box").innerHTML = `
       <section class="card">
@@ -258,6 +274,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
       ${!closed ? `<section class="card sec qrwrap">
         <h2>Votre QR code</h2>
         <div class="qrbox">${qrSvg(siteBase + "admin.html?r=" + token)}</div>
+        <p style="margin:6px 0 0">Ou donnez votre code : <b style="font-size:20px;letter-spacing:.1em">${esc(o.code)}</b></p>
         <p class="note" style="margin:4px 0 0">À présenter ${lv ? "au livreur" : "au retrait en boutique"}. Astuce : faites une capture d'écran.</p>
       </section>` : ""}
 
@@ -266,7 +283,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
         <dl class="facts">
           <div><dt>${o.status === "autre_date" ? "Date demandée" : "Date"}</dt><dd>${esc(frDate(d))}</dd></div>
           <div><dt>Moment</dt><dd>${esc(o.preferred_time || "Peu importe")}</dd></div>
-          <div><dt>Pour</dt><dd>${esc(o.persons || "?")} personnes</dd></div>
+          ${o.persons ? `<div><dt>Pour</dt><dd>${esc(o.persons)} personnes</dd></div>` : ""}
           <div><dt>Mode</dt><dd>${lv ? "Livraison" : "En boutique"}</dd></div>
           ${lv ? `<div class="wide"><dt>Adresse</dt><dd>${esc(a.street)}, ${esc(a.zip)} ${esc(a.city)}${a.info ? `<br><span class="note">${esc(a.info)}</span>` : ""}</dd></div>` : ""}
         </dl>
@@ -279,6 +296,9 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
         ${prices(o)}
       </section>
 
+      ${/^https:\/\//.test(o.soutien_url || "") && o.status !== "annulee" ? `<section class="sec"><div class="soutien">
+        <div><h3>Soutenir Ezio Pâtisserie</h3><p>Vous aimez nos pâtisseries ? Soutenez-nous avec le montant de votre choix. Merci ! 💛</p></div>
+        <a class="btn" href="${esc(o.soutien_url)}" target="_blank" rel="noopener">Soutenir</a></div></section>` : ""}
       ${o.shop_phone ? `<section class="card sec" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
         <div><b>Une question ?</b><br><span class="note">${esc(o.shop_phone)}</span></div>
         <a class="btn" href="tel:${esc(String(o.shop_phone).replace(/[^\d+]/g, ""))}">Appeler la pâtisserie</a>
