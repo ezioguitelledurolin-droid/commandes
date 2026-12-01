@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin – Ezio Pâtisserie</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap">
+<style>
+/*
+VOICE: chaleureux, gourmand, net — une vitrine de pâtisserie de village.
+IDEA: le carnet de commande posé sur le comptoir, avec la vitrine au-dessus.
+PICTURE: la carte elle-même (produits + quantités) est l'image ; un bandeau framboise en tête.
+COLOUR: blanc, framboise #b0204f dominante, pistache #dfe8c4 en soutien, chocolat #2b1a14 pour l'encre.
+TYPE: Fraunces pour les titres, Inter pour le texte.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#1a1210);
+  --ink:light-dark(#2b1a14,#f4ece8);
+  --soft:light-dark(#6d5a52,#bfaea6);
+  --card:light-dark(#ffffff,#241916);
+  --line:light-dark(#eadfd9,#3a2a25);
+  --rasp:light-dark(#b0204f,#e0557f);
+  --rasp-ink:#ffffff;
+  --pist:light-dark(#dfe8c4,#2f3a1f);
+  --pist-ink:light-dark(#3c4a1c,#dfe8c4);
+  --warn:light-dark(#fff1d6,#3d2f12);
+  --ok:light-dark(#e2f2e4,#16301b);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.08;margin:0;text-wrap:balance;font-weight:600}
+h1{font-size:clamp(32px,7vw,48px)}h2{font-size:clamp(24px,4.5vw,32px)}h3{font-size:19px}
+a{color:var(--rasp)}
+.top{background:var(--rasp);color:var(--rasp-ink);padding:28px max(5vw,16px) 34px}
+.top p{margin:8px 0 0;opacity:.92;max-width:60ch;white-space:pre-line}
+.top small{display:block;margin-top:10px;opacity:.85}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,16px)}
+.band{padding:28px 0}
+.muted{color:var(--soft)}
+.note{font-size:14px;color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.prod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.prod:last-child{border-bottom:0}
+.prod .d{color:var(--soft);font-size:14px;margin-top:2px}
+.price{font-weight:600;white-space:nowrap}
+.qty{display:flex;align-items:center;gap:6px}
+.qty b{min-width:2ch;text-align:center;font-size:18px}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer;background:var(--rasp);color:var(--rasp-ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.round{width:44px;padding:0;font-size:22px;background:var(--pist);color:var(--pist-ink)}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.small{min-height:38px;padding:0 14px;font-size:14px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--rasp);outline-offset:2px}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:46px}
+textarea{min-height:90px;resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}}
+.cartbar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(4vw,16px);display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:5}
+.cartbar strong{font-size:20px;white-space:nowrap}
+.lines{margin:0;padding:0;list-style:none}
+.lines li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.lines li:last-child{border-bottom:0}
+.total{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding-top:10px}
+.err{background:var(--warn);border-radius:12px;padding:10px 14px;margin-top:12px}
+.pill{display:inline-block;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:600;white-space:nowrap;background:var(--pist);color:var(--pist-ink)}
+.pill.en_attente,.pill.autre_date{background:var(--warn);color:var(--ink)}
+.pill.validee,.pill.prete{background:var(--ok);color:var(--ink)}
+.pill.annulee{background:var(--line);color:var(--soft)}
+.code{font-family:Fraunces,Georgia,serif;font-size:clamp(34px,9vw,52px);letter-spacing:.06em;color:var(--rasp)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tabs button{flex:none}
+.tabs button[aria-pressed=false]{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.hidden{display:none!important}
+.empty{text-align:center;padding:36px 12px;color:var(--soft)}
+footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap" style="display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap">
+  <div><h1>Commandes</h1><p>Espace Ezio Pâtisserie</p></div>
+  <button class="ghost small hidden" id="out" style="color:#fff;border-color:rgba(255,255,255,.5)">Déconnexion</button>
+</div></header>
+
+<main class="wrap band">
+  <!-- Connexion -->
+  <section id="login" class="card hidden" style="max-width:440px">
+    <h2 id="ltitle">Connexion</h2>
+    <form id="lf" novalidate>
+      <label for="em">E-mail</label><input id="em" type="email" autocomplete="email">
+      <label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" minlength="8">
+      <div id="lerr" class="err hidden" role="alert"></div>
+      <div class="actions"><button type="submit" id="lbtn">Se connecter</button>
+        <button type="button" class="ghost" id="toggle">Créer mon compte</button></div>
+    </form>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="tabs" role="toolbar">
+      <button data-t="todo" aria-pressed="true">À traiter <span id="ntodo"></span></button>
+      <button data-t="ok" aria-pressed="false">Validées</button>
+      <button data-t="old" aria-pressed="false">Historique</button>
+      <button data-t="prods" aria-pressed="false">Produits</button>
+      <button data-t="set" aria-pressed="false">Réglages</button>
+    </div>
+
+    <div id="orders" style="margin-top:16px"></div>
+
+    <div id="prods" class="hidden" style="margin-top:16px">
+      <div class="card">
+        <h3 id="pftitle">Ajouter un produit</h3>
+        <form id="pf" novalidate>
+          <input type="hidden" id="pid">
+          <label for="pn">Nom *</label><input id="pn" maxlength="120">
+          <label for="pd">Description</label><input id="pd" maxlength="500">
+          <div class="row">
+            <div><label for="pp">Prix TTC (€) *</label><input id="pp" type="number" step="0.01" min="0" inputmode="decimal"></div>
+            <div><label for="pu">Vendu à la / au</label><input id="pu" value="pièce" maxlength="40"></div>
+          </div>
+          <div class="row">
+            <div><label for="ps">Ordre d'affichage</label><input id="ps" type="number" value="0"></div>
+            <div><label for="pa">Visible sur le site</label><select id="pa"><option value="1">Oui</option><option value="0">Non (masqué)</option></select></div>
+          </div>
+          <div id="perr" class="err hidden" role="alert"></div>
+          <div class="actions"><button type="submit">Enregistrer</button><button type="button" class="ghost hidden" id="pcancel">Annuler</button></div>
+        </form>
+      </div>
+      <div id="plist" class="card" style="margin-top:16px"></div>
+    </div>
+
+    <div id="set" class="hidden card" style="margin-top:16px">
+      <form id="sf" novalidate>
+        <label for="so">Commandes en ligne</label>
+        <select id="so"><option value="1">Ouvertes</option><option value="0">Fermées</option></select>
+        <label for="sd">Délai minimum (jours avant le retrait)</label><input id="sd" type="number" min="0" max="60">
+        <label for="si">Texte d'accueil / horaires</label><textarea id="si" maxlength="600"></textarea>
+        <label for="st">Téléphone affiché</label><input id="st" maxlength="30">
+        <div id="serr" class="err hidden" role="alert"></div>
+        <div class="actions"><button type="submit">Enregistrer</button><span id="sok" class="note"></span></div>
+      </form>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// Configuration publique (clé "publishable" : faite pour être dans le navigateur)
+window.SB_URL = "https://qnzjyqlxicesyfgiyibt.supabase.co";
+window.SB_KEY = "sb_publishable_Cj_Gf300arTrPkPx_ROhIw_PjV_KftZ";
+window.SHOP = "Ezio Pâtisserie";
+
+window.esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+window.eur = n => Number(n || 0).toLocaleString("fr-FR", {style:"currency", currency:"EUR"});
+window.frDate = d => d ? new Date(d + "T12:00:00").toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long"}) : "";
+window.isoLocal = dt => { const z = n => String(n).padStart(2,"0"); return dt.getFullYear()+"-"+z(dt.getMonth()+1)+"-"+z(dt.getDate()); };
+window.STATUS = {
+  en_attente: "En attente de validation",
+  validee: "Validée",
+  autre_date: "Autre date proposée",
+  prete: "Prête à retirer",
+  retiree: "Retirée",
+  annulee: "Annulée"
+};
+window.errMsg = e => (e && (e.message || e.error_description)) ? String(e.message || e.error_description) : "Une erreur est survenue, réessaie.";
+window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
+</script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let tab = "todo", orders = [], products = [], signup = false, timer = null;
+  const GROUPS = {todo: ["en_attente", "autre_date"], ok: ["validee", "prete"], old: ["retiree", "annulee"]};
+  const base = location.href.replace(/admin\.html.*$/, "");
+
+  function showErr(id, m) { const e = $(id); e.textContent = m; e.classList.toggle("hidden", !m); }
+
+  // ---------- Auth ----------
+  $("toggle").addEventListener("click", () => {
+    signup = !signup;
+    $("ltitle").textContent = signup ? "Créer mon compte" : "Connexion";
+    $("lbtn").textContent = signup ? "Créer le compte" : "Se connecter";
+    $("toggle").textContent = signup ? "J'ai déjà un compte" : "Créer mon compte";
+    $("pw").autocomplete = signup ? "new-password" : "current-password";
+  });
+  $("lf").addEventListener("submit", async e => {
+    e.preventDefault(); showErr("lerr", "");
+    const email = $("em").value.trim(), password = $("pw").value;
+    if (!email || password.length < 8) return showErr("lerr", "E-mail et mot de passe (8 caractères min.) obligatoires.");
+    $("lbtn").disabled = true;
+    const r = signup
+      ? await db.auth.signUp({email, password, options: {emailRedirectTo: location.href.split("#")[0]}})
+      : await db.auth.signInWithPassword({email, password});
+    $("lbtn").disabled = false;
+    if (r.error) return showErr("lerr", /Invalid login/i.test(r.error.message) ? "E-mail ou mot de passe incorrect." : /not confirmed/i.test(r.error.message) ? "Confirme d'abord ton e-mail (regarde ta boîte mail)." : errMsg(r.error));
+    if (signup && !r.data.session) showErr("lerr", "Compte créé ! Ouvre le mail de confirmation, puis reviens te connecter ici.");
+  });
+  $("out").addEventListener("click", () => db.auth.signOut());
+
+  async function enter() {
+    const { data, error } = await db.rpc("claim_admin");
+    if (error || !data) {
+      await db.auth.signOut();
+      $("login").classList.remove("hidden");
+      return showErr("lerr", "Ce compte n'a pas accès à l'administration.");
+    }
+    $("login").classList.add("hidden"); $("app").classList.remove("hidden"); $("out").classList.remove("hidden");
+    await Promise.all([loadOrders(), loadProducts(), loadSettings()]);
+    clearInterval(timer); timer = setInterval(loadOrders, 60000);
+  }
+  db.auth.onAuthStateChange((ev, session) => {
+    if (session && (ev === "SIGNED_IN" || ev === "INITIAL_SESSION")) setTimeout(enter, 0);
+    if (!session) { clearInterval(timer); $("app").classList.add("hidden"); $("out").classList.add("hidden"); $("login").classList.remove("hidden"); }
+  });
+
+  // ---------- Onglets ----------
+  document.querySelector(".tabs").addEventListener("click", e => {
+    const b = e.target.closest("button[data-t]"); if (!b) return;
+    tab = b.dataset.t;
+    document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    $("orders").classList.toggle("hidden", !GROUPS[tab]);
+    $("prods").classList.toggle("hidden", tab !== "prods");
+    $("set").classList.toggle("hidden", tab !== "set");
+    renderOrders();
+  });
+
+  // ---------- Commandes ----------
+  async function loadOrders() {
+    const { data, error } = await db.from("orders").select("*").order("created_at", {ascending: false}).limit(500);
+    if (error) { $("orders").innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    orders = data || [];
+    const n = orders.filter(o => o.status === "en_attente").length;
+    $("ntodo").textContent = n ? "(" + n + ")" : "";
+    document.title = (n ? "(" + n + ") " : "") + "Admin – Ezio Pâtisserie";
+    renderOrders();
+  }
+
+  function smsLink(o, txt) {
+    const tel = String(o.phone).replace(/[^\d+]/g, "");
+    return `sms:${encodeURIComponent(tel)}?&body=${encodeURIComponent(txt)}`;
+  }
+
+  function renderOrders() {
+    if (!GROUPS[tab]) return;
+    let list = orders.filter(o => GROUPS[tab].includes(o.status));
+    if (tab !== "old") list.sort((a, b) => String(a.final_date || a.preferred_date).localeCompare(String(b.final_date || b.preferred_date)));
+    if (!list.length) { $("orders").innerHTML = `<div class="card empty">${tab === "todo" ? "Aucune commande à traiter." : "Rien ici pour l'instant."}</div>`; return; }
+    $("orders").innerHTML = list.map(o => {
+      const link = base + "suivi.html?t=" + o.token;
+      const d = o.final_date || o.preferred_date;
+      let act = "";
+      if (o.status === "en_attente") act = `<button class="small" data-a="valid">Valider le ${esc(frDate(o.preferred_date))}</button>
+        <button class="small ghost" data-a="other">Proposer une autre date</button><button class="small ghost" data-a="cancel">Annuler</button>`;
+      if (o.status === "autre_date") act = `<span class="note">En attente de la réponse du client.</span>
+        <button class="small ghost" data-a="other">Changer la date proposée</button><button class="small ghost" data-a="cancel">Annuler</button>`;
+      if (o.status === "validee") act = `<button class="small" data-a="ready">Marquer prête</button><button class="small ghost" data-a="cancel">Annuler</button>`;
+      if (o.status === "prete") act = `<button class="small" data-a="done">Marquer retirée</button>`;
+      return `<article class="card" style="margin-bottom:12px" data-id="${esc(o.id)}">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+          <h3>${esc(o.customer_name)} <span class="muted" style="font-size:15px">· ${esc(o.code)}</span></h3>
+          <span class="pill ${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span>
+        </div>
+        <p style="margin:6px 0">${o.status === "autre_date"
+          ? `Demandé : ${esc(frDate(o.preferred_date))} → proposé : <b>${esc(frDate(o.proposed_date))}</b>`
+          : `Retrait : <b>${esc(frDate(d))}</b>`}${o.preferred_time ? " · " + esc(o.preferred_time) : ""}</p>
+        <p class="note" style="margin:0">📞 <a href="tel:${esc(String(o.phone).replace(/[^\d+]/g, ""))}">${esc(o.phone)}</a>${o.email ? " · " + esc(o.email) : ""}</p>
+        <ul class="lines" style="margin-top:8px">${(o.items || []).map(i => `<li><span>${esc(i.qty)} × ${esc(i.name)}</span><span class="price">${eur(i.price * i.qty)}</span></li>`).join("")}</ul>
+        <div class="total"><span>Total TTC</span><span>${eur(o.total)}</span></div>
+        ${o.note ? `<p style="margin:8px 0 0"><b>Note du client :</b> ${esc(o.note)}</p>` : ""}
+        ${o.admin_message ? `<p class="note" style="margin:6px 0 0">Ton message : ${esc(o.admin_message)}</p>` : ""}
+        <div class="actions">${act}
+          <a class="btn ghost small" style="min-height:38px" href="${esc(smsLink(o, "Bonjour, voici le suivi de votre commande " + o.code + " chez Ezio Pâtisserie : " + link))}">SMS au client</a>
+          <button class="small ghost" data-a="copy" data-link="${esc(link)}">Copier le lien de suivi</button>
+        </div>
+        <div class="other hidden" style="margin-top:12px">
+          <div class="row"><div><label>Nouvelle date</label><input type="date" class="od"></div>
+          <div><label>Message au client (facultatif)</label><input class="om" maxlength="1000" placeholder="Ex. : complet ce jour-là, désolé !"></div></div>
+          <div class="actions"><button class="small" data-a="sendother">Envoyer la proposition</button></div>
+        </div>
+        <div class="oerr err hidden" role="alert"></div>
+      </article>`;
+    }).join("");
+  }
+
+  async function upd(id, patch, card) {
+    const { error } = await db.from("orders").update({...patch, updated_at: new Date().toISOString()}).eq("id", id);
+    if (error) { const e = card.querySelector(".oerr"); e.textContent = errMsg(error); e.classList.remove("hidden"); return; }
+    await loadOrders();
+  }
+
+  $("orders").addEventListener("click", async e => {
+    const b = e.target.closest("button[data-a]"); if (!b) return;
+    const card = b.closest("article"), o = orders.find(x => x.id === card.dataset.id); if (!o) return;
+    const a = b.dataset.a;
+    if (a === "valid") return upd(o.id, {status: "validee", final_date: o.preferred_date}, card);
+    if (a === "ready") return upd(o.id, {status: "prete"}, card);
+    if (a === "done") return upd(o.id, {status: "retiree"}, card);
+    if (a === "cancel") {
+      if (b.dataset.sure) return upd(o.id, {status: "annulee"}, card);
+      b.dataset.sure = 1; b.textContent = "Sûr ? Toucher encore"; return;
+    }
+    if (a === "other") {
+      const box = card.querySelector(".other"); box.classList.toggle("hidden");
+      box.querySelector(".od").min = isoLocal(new Date());
+      if (o.proposed_date) box.querySelector(".od").value = o.proposed_date;
+      return;
+    }
+    if (a === "sendother") {
+      const d = card.querySelector(".od").value;
+      if (!d) { const er = card.querySelector(".oerr"); er.textContent = "Choisis une date."; er.classList.remove("hidden"); return; }
+      return upd(o.id, {status: "autre_date", proposed_date: d, admin_message: card.querySelector(".om").value.trim()}, card);
+    }
+    if (a === "copy") {
+      try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "Lien copié ✓"; }
+      catch { b.textContent = "Copie impossible"; }
+    }
+  });
+
+  // ---------- Produits ----------
+  async function loadProducts() {
+    const { data, error } = await db.from("products").select("*").order("sort").order("name");
+    if (error) { $("plist").innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    products = data || [];
+    $("plist").innerHTML = products.length ? products.map(p => `
+      <div class="prod" data-id="${esc(p.id)}">
+        <div><h3>${esc(p.name)} ${p.active ? "" : '<span class="pill annulee">Masqué</span>'}</h3>
+          ${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
+          <div class="price">${eur(p.price)} <span class="muted" style="font-weight:400">/ ${esc(p.unit)}</span></div></div>
+        <div class="actions" style="margin:0"><button class="small ghost" data-e="edit">Modifier</button><button class="small ghost" data-e="del">Supprimer</button></div>
+      </div>`).join("") : '<div class="empty">Aucun produit. Ajoute ta première pâtisserie ci-dessus.</div>';
+  }
+  function resetPF() {
+    $("pid").value = ""; $("pn").value = ""; $("pd").value = ""; $("pp").value = ""; $("pu").value = "pièce"; $("ps").value = "0"; $("pa").value = "1";
+    $("pftitle").textContent = "Ajouter un produit"; $("pcancel").classList.add("hidden"); showErr("perr", "");
+  }
+  $("pcancel").addEventListener("click", resetPF);
+  $("plist").addEventListener("click", async e => {
+    const b = e.target.closest("button[data-e]"); if (!b) return;
+    const p = products.find(x => x.id === b.closest(".prod").dataset.id); if (!p) return;
+    if (b.dataset.e === "edit") {
+      $("pid").value = p.id; $("pn").value = p.name; $("pd").value = p.description; $("pp").value = p.price;
+      $("pu").value = p.unit; $("ps").value = p.sort; $("pa").value = p.active ? "1" : "0";
+      $("pftitle").textContent = "Modifier « " + p.name + " »"; $("pcancel").classList.remove("hidden");
+      $("pf").scrollIntoView({behavior: "smooth"});
+    }
+    if (b.dataset.e === "del") {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Sûr ?"; return; }
+      const { error } = await db.from("products").delete().eq("id", p.id);
+      if (error) return showErr("perr", errMsg(error));
+      loadProducts();
+    }
+  });
+  $("pf").addEventListener("submit", async e => {
+    e.preventDefault();
+    const row = {name: $("pn").value.trim(), description: $("pd").value.trim(), price: Number(String($("pp").value).replace(",", ".")),
+      unit: $("pu").value.trim() || "pièce", sort: parseInt($("ps").value) || 0, active: $("pa").value === "1"};
+    if (!row.name || !(row.price >= 0) || $("pp").value === "") return showErr("perr", "Nom et prix obligatoires.");
+    const id = $("pid").value;
+    const { error } = id ? await db.from("products").update(row).eq("id", id) : await db.from("products").insert(row);
+    if (error) return showErr("perr", errMsg(error));
+    resetPF(); loadProducts();
+  });
+
+  // ---------- Réglages ----------
+  async function loadSettings() {
+    const { data } = await db.from("settings").select("*").eq("id", 1).maybeSingle();
+    if (!data) return;
+    $("so").value = data.commandes_ouvertes ? "1" : "0"; $("sd").value = data.delai_min_jours;
+    $("si").value = data.infos; $("st").value = data.telephone;
+  }
+  $("sf").addEventListener("submit", async e => {
+    e.preventDefault(); showErr("serr", ""); $("sok").textContent = "";
+    const { error } = await db.from("settings").update({
+      commandes_ouvertes: $("so").value === "1", delai_min_jours: Math.max(0, Math.min(60, parseInt($("sd").value) || 0)),
+      infos: $("si").value.trim(), telephone: $("st").value.trim(), updated_at: new Date().toISOString()
+    }).eq("id", 1);
+    if (error) return showErr("serr", errMsg(error));
+    $("sok").textContent = "Enregistré ✓";
+  });
+
+  db.auth.getSession().then(({data}) => { if (!data.session) $("login").classList.remove("hidden"); });
+}
+</script>
+</body>
+</html>
