@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Commander – Ezio Pâtisserie</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap">
+<style>
+/*
+VOICE: chaleureux, gourmand, net — une vitrine de pâtisserie de village.
+IDEA: le carnet de commande posé sur le comptoir, avec la vitrine au-dessus.
+PICTURE: la carte elle-même (produits + quantités) est l'image ; un bandeau framboise en tête.
+COLOUR: blanc, framboise #b0204f dominante, pistache #dfe8c4 en soutien, chocolat #2b1a14 pour l'encre.
+TYPE: Fraunces pour les titres, Inter pour le texte.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#1a1210);
+  --ink:light-dark(#2b1a14,#f4ece8);
+  --soft:light-dark(#6d5a52,#bfaea6);
+  --card:light-dark(#ffffff,#241916);
+  --line:light-dark(#eadfd9,#3a2a25);
+  --rasp:light-dark(#b0204f,#e0557f);
+  --rasp-ink:#ffffff;
+  --pist:light-dark(#dfe8c4,#2f3a1f);
+  --pist-ink:light-dark(#3c4a1c,#dfe8c4);
+  --warn:light-dark(#fff1d6,#3d2f12);
+  --ok:light-dark(#e2f2e4,#16301b);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.08;margin:0;text-wrap:balance;font-weight:600}
+h1{font-size:clamp(32px,7vw,48px)}h2{font-size:clamp(24px,4.5vw,32px)}h3{font-size:19px}
+a{color:var(--rasp)}
+.top{background:var(--rasp);color:var(--rasp-ink);padding:28px max(5vw,16px) 34px}
+.top p{margin:8px 0 0;opacity:.92;max-width:60ch;white-space:pre-line}
+.top small{display:block;margin-top:10px;opacity:.85}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,16px)}
+.band{padding:28px 0}
+.muted{color:var(--soft)}
+.note{font-size:14px;color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.prod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.prod:last-child{border-bottom:0}
+.prod .d{color:var(--soft);font-size:14px;margin-top:2px}
+.price{font-weight:600;white-space:nowrap}
+.qty{display:flex;align-items:center;gap:6px}
+.qty b{min-width:2ch;text-align:center;font-size:18px}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer;background:var(--rasp);color:var(--rasp-ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.round{width:44px;padding:0;font-size:22px;background:var(--pist);color:var(--pist-ink)}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.small{min-height:38px;padding:0 14px;font-size:14px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--rasp);outline-offset:2px}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:46px}
+textarea{min-height:90px;resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}}
+.cartbar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(4vw,16px);display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:5}
+.cartbar strong{font-size:20px;white-space:nowrap}
+.lines{margin:0;padding:0;list-style:none}
+.lines li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.lines li:last-child{border-bottom:0}
+.total{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding-top:10px}
+.err{background:var(--warn);border-radius:12px;padding:10px 14px;margin-top:12px}
+.pill{display:inline-block;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:600;white-space:nowrap;background:var(--pist);color:var(--pist-ink)}
+.pill.en_attente,.pill.autre_date{background:var(--warn);color:var(--ink)}
+.pill.validee,.pill.prete{background:var(--ok);color:var(--ink)}
+.pill.annulee{background:var(--line);color:var(--soft)}
+.code{font-family:Fraunces,Georgia,serif;font-size:clamp(34px,9vw,52px);letter-spacing:.06em;color:var(--rasp)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tabs button{flex:none}
+.tabs button[aria-pressed=false]{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.hidden{display:none!important}
+.empty{text-align:center;padding:36px 12px;color:var(--soft)}
+footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}to{transform:none;opacity:1}}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>Ezio Pâtisserie</h1>
+    <p id="infos">Commandez vos pâtisseries, choisissez votre date : on vous confirme rapidement.</p>
+    <small id="tel"></small>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="band" id="carte">
+    <h2>La carte</h2>
+    <p class="note">Prix TTC. Choisissez les quantités puis remplissez le formulaire plus bas.</p>
+    <div id="prods" class="card" aria-live="polite"><div class="empty">Chargement de la carte…</div></div>
+    <p id="mine" class="note hidden"></p>
+  </section>
+
+  <section class="band hidden" id="formzone">
+    <h2>Votre commande</h2>
+    <div class="card">
+      <ul class="lines" id="lines"></ul>
+      <div class="total"><span>Total</span><span id="tot">0 €</span></div>
+    </div>
+    <form id="f" novalidate>
+      <div class="row">
+        <div><label for="name">Nom et prénom *</label><input id="name" autocomplete="name" required maxlength="120"></div>
+        <div><label for="phone">Téléphone *</label><input id="phone" type="tel" autocomplete="tel" required maxlength="30"></div>
+      </div>
+      <label for="email">E-mail (facultatif)</label><input id="email" type="email" autocomplete="email" maxlength="200">
+      <div class="row">
+        <div><label for="date">Date de retrait souhaitée *</label><input id="date" type="date" required></div>
+        <div><label for="time">Moment préféré</label>
+          <select id="time"><option value="">Peu importe</option><option>Matin</option><option>Midi</option><option>Après-midi</option><option>Fin de journée</option></select>
+        </div>
+      </div>
+      <p class="note" id="datehint"></p>
+      <label for="note">Précisions (message sur le gâteau, allergies…)</label>
+      <textarea id="note" maxlength="1000"></textarea>
+      <div id="ferr" class="err hidden" role="alert"></div>
+      <p class="note">Votre commande sera confirmée par la pâtisserie. Si la date n'est pas possible, une autre date vous sera proposée sur la page de suivi.</p>
+      <button type="submit" id="send" style="width:100%">Envoyer ma commande</button>
+    </form>
+  </section>
+
+  <section class="band hidden" id="done">
+    <div class="card pop" style="text-align:center;padding:28px 16px">
+      <h2>Merci, commande envoyée !</h2>
+      <p class="muted">Votre numéro de commande</p>
+      <div class="code" id="code"></div>
+      <p>Gardez la page de suivi pour voir quand elle est validée :</p>
+      <a class="btn" id="follow" href="#">Suivre ma commande</a>
+      <p class="note">Le lien est aussi gardé sur cet appareil.</p>
+    </div>
+  </section>
+</main>
+
+<div class="cartbar hidden" id="bar">
+  <div><span class="note" id="count"></span><br><strong id="bartot">0 €</strong></div>
+  <button type="button" id="go">Continuer</button>
+</div>
+
+<footer class="wrap">Ezio Pâtisserie · Sennely</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// Configuration publique (clé "publishable" : faite pour être dans le navigateur)
+window.SB_URL = "https://qnzjyqlxicesyfgiyibt.supabase.co";
+window.SB_KEY = "sb_publishable_Cj_Gf300arTrPkPx_ROhIw_PjV_KftZ";
+window.SHOP = "Ezio Pâtisserie";
+
+window.esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+window.eur = n => Number(n || 0).toLocaleString("fr-FR", {style:"currency", currency:"EUR"});
+window.frDate = d => d ? new Date(d + "T12:00:00").toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long"}) : "";
+window.isoLocal = dt => { const z = n => String(n).padStart(2,"0"); return dt.getFullYear()+"-"+z(dt.getMonth()+1)+"-"+z(dt.getDate()); };
+window.STATUS = {
+  en_attente: "En attente de validation",
+  validee: "Validée",
+  autre_date: "Autre date proposée",
+  prete: "Prête à retirer",
+  retiree: "Retirée",
+  annulee: "Annulée"
+};
+window.errMsg = e => (e && (e.message || e.error_description)) ? String(e.message || e.error_description) : "Une erreur est survenue, réessaie.";
+window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
+</script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let products = [], cart = {}, settings = {delai_min_jours: 2, commandes_ouvertes: true};
+
+  // Commandes déjà passées sur cet appareil
+  try {
+    const mine = JSON.parse(localStorage.getItem("mes_commandes") || "[]");
+    if (mine.length) {
+      $("mine").classList.remove("hidden");
+      $("mine").innerHTML = "Vos commandes : " + mine.slice(-5).reverse().map(m =>
+        `<a href="suivi.html?t=${encodeURIComponent(m.token)}">${esc(m.code)}</a>`).join(" · ");
+    }
+  } catch (e) {}
+
+  function render() {
+    if (!settings.commandes_ouvertes) {
+      $("prods").innerHTML = '<div class="empty">Les commandes en ligne sont fermées pour le moment.</div>';
+      $("bar").classList.add("hidden"); return;
+    }
+    if (!products.length) {
+      $("prods").innerHTML = '<div class="empty">La carte arrive très bientôt !</div>'; return;
+    }
+    $("prods").innerHTML = products.map(p => `
+      <div class="prod">
+        <div><h3>${esc(p.name)}</h3>${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
+          <div class="price">${eur(p.price)} <span class="muted" style="font-weight:400">/ ${esc(p.unit)}</span></div></div>
+        <div class="qty">
+          <button type="button" class="round" data-m="${esc(p.id)}" aria-label="Retirer un ${esc(p.name)}" ${cart[p.id] ? "" : "disabled"}>−</button>
+          <b>${cart[p.id] || 0}</b>
+          <button type="button" class="round" data-p="${esc(p.id)}" aria-label="Ajouter un ${esc(p.name)}">+</button>
+        </div>
+      </div>`).join("");
+    const sel = products.filter(p => cart[p.id]);
+    const total = sel.reduce((s, p) => s + p.price * cart[p.id], 0);
+    const n = sel.reduce((s, p) => s + cart[p.id], 0);
+    $("bar").classList.toggle("hidden", !n || !$("done").classList.contains("hidden"));
+    $("count").textContent = n + (n > 1 ? " articles" : " article");
+    $("bartot").textContent = eur(total);
+    $("lines").innerHTML = sel.map(p => `<li><span>${cart[p.id]} × ${esc(p.name)}</span><span class="price">${eur(p.price * cart[p.id])}</span></li>`).join("")
+      || '<li class="muted">Aucun article choisi.</li>';
+    $("tot").textContent = eur(total);
+    if (!n) $("formzone").classList.add("hidden");
+  }
+
+  $("prods").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.p) cart[b.dataset.p] = Math.min(200, (cart[b.dataset.p] || 0) + 1);
+    if (b.dataset.m) { cart[b.dataset.m] = Math.max(0, (cart[b.dataset.m] || 0) - 1); if (!cart[b.dataset.m]) delete cart[b.dataset.m]; }
+    render();
+  });
+
+  $("go").addEventListener("click", () => {
+    $("formzone").classList.remove("hidden");
+    $("formzone").scrollIntoView({behavior: "smooth"});
+  });
+
+  function setDateMin() {
+    const d = new Date(); d.setDate(d.getDate() + (settings.delai_min_jours || 0));
+    $("date").min = isoLocal(d);
+    const max = new Date(); max.setDate(max.getDate() + 180); $("date").max = isoLocal(max);
+    $("datehint").textContent = settings.delai_min_jours
+      ? `Au plus tôt le ${frDate(isoLocal(d))} (${settings.delai_min_jours} jour${settings.delai_min_jours > 1 ? "s" : ""} de délai).` : "";
+  }
+
+  $("f").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = $("ferr"); err.classList.add("hidden");
+    const name = $("name").value.trim(), phone = $("phone").value.trim(), date = $("date").value;
+    const items = Object.entries(cart).map(([id, qty]) => ({id, qty}));
+    let msg = "";
+    if (!items.length) msg = "Choisissez au moins une pâtisserie.";
+    else if (!name) msg = "Indiquez votre nom.";
+    else if (phone.replace(/\D/g, "").length < 6) msg = "Indiquez un numéro de téléphone valide.";
+    else if (!date) msg = "Choisissez une date de retrait.";
+    else if (date < $("date").min) msg = "Cette date est trop proche : " + $("datehint").textContent;
+    if (msg) { err.textContent = msg; err.classList.remove("hidden"); return; }
+    $("send").disabled = true; $("send").textContent = "Envoi…";
+    const { data, error } = await db.rpc("place_order", {
+      p_code: accessCode, p_name: name, p_phone: phone, p_email: $("email").value.trim(), p_date: date,
+      p_time: $("time").value, p_note: $("note").value.trim(), p_items: items
+    });
+    $("send").disabled = false; $("send").textContent = "Envoyer ma commande";
+    if (error) { err.textContent = errMsg(error); err.classList.remove("hidden"); return; }
+    try {
+      const mine = JSON.parse(localStorage.getItem("mes_commandes") || "[]");
+      mine.push({code: data.code, token: data.token});
+      localStorage.setItem("mes_commandes", JSON.stringify(mine.slice(-20)));
+    } catch (e) {}
+    $("code").textContent = data.code;
+    $("follow").href = "suivi.html?t=" + encodeURIComponent(data.token);
+    cart = {};
+    $("carte").classList.add("hidden"); $("formzone").classList.add("hidden");
+    $("done").classList.remove("hidden"); $("bar").classList.add("hidden");
+    window.scrollTo({top: 0});
+  });
+
+  function getCode() {
+    let c = new URLSearchParams(location.search).get("c") || "";
+    try {
+      if (c) localStorage.setItem("code_acces", c);
+      else c = localStorage.getItem("code_acces") || "";
+    } catch (e) {}
+    return c.trim();
+  }
+  const accessCode = getCode();
+
+  function locked() {
+    try { localStorage.removeItem("code_acces"); } catch (e) {}
+    $("infos").textContent = "Les commandes se font sur invitation.";
+    $("prods").innerHTML = '<div class="empty">Ce lien n\'est pas valide.<br>Demandez le lien de commande directement à la pâtisserie.</div>';
+    $("bar").classList.add("hidden");
+  }
+
+  async function load() {
+    if (!accessCode) { locked(); return; }
+    const t = setTimeout(() => { if (!products.length) $("prods").innerHTML = '<div class="empty">La carte met du temps à charger… vérifiez votre connexion.</div>'; }, 10000);
+    const { data, error } = await db.rpc("get_menu", {p_code: accessCode});
+    clearTimeout(t);
+    if (error) { $("prods").innerHTML = '<div class="empty">Impossible de charger la carte. Réessayez plus tard.</div>'; return; }
+    if (!data || !data.ok) { locked(); return; }
+    settings = data.settings;
+    if (settings.infos) $("infos").textContent = settings.infos;
+    if (settings.telephone) $("tel").textContent = "Une question ? " + settings.telephone;
+    products = (data.products || []).map(x => ({...x, price: Number(x.price)}));
+    setDateMin(); render();
+  }
+  load();
+}
+</script>
+</body>
+</html>

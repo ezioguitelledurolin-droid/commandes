@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
+<meta name="robots" content="noindex, nofollow">
 <title>Admin – Ezio Pâtisserie</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap">
 <style>
@@ -133,6 +133,16 @@ footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
     </div>
 
     <div id="set" class="hidden card" style="margin-top:16px">
+      <h3>Lien à envoyer à tes clients</h3>
+      <p class="note" style="margin:6px 0">Seules les personnes qui ont ce lien peuvent voir ta carte et commander.</p>
+      <div class="card" style="word-break:break-all;font-size:15px" id="clink">…</div>
+      <div class="actions">
+        <button type="button" class="small" id="copylink">Copier le lien</button>
+        <a class="btn ghost small" style="min-height:38px" id="smslink" href="#">Envoyer par SMS</a>
+        <button type="button" class="small ghost" id="newcode">Changer le code</button>
+      </div>
+      <p class="note" id="codemsg">« Changer le code » désactive tous les anciens liens.</p>
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0 4px">
       <form id="sf" novalidate>
         <label for="so">Commandes en ligne</label>
         <select id="so"><option value="1">Ouvertes</option><option value="0">Fermées</option></select>
@@ -364,12 +374,34 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
   });
 
   // ---------- Réglages ----------
+  let code = "";
+  function clientLink() { return base + "?c=" + encodeURIComponent(code); }
+  function showLink() {
+    $("clink").textContent = clientLink();
+    $("smslink").href = "sms:?&body=" + encodeURIComponent("Bonjour ! Pour commander chez Ezio Pâtisserie : " + clientLink());
+  }
   async function loadSettings() {
     const { data } = await db.from("settings").select("*").eq("id", 1).maybeSingle();
     if (!data) return;
     $("so").value = data.commandes_ouvertes ? "1" : "0"; $("sd").value = data.delai_min_jours;
     $("si").value = data.infos; $("st").value = data.telephone;
+    code = data.code_acces; showLink();
   }
+  $("copylink").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(clientLink()); $("copylink").textContent = "Lien copié ✓"; }
+    catch { $("copylink").textContent = "Copie impossible"; }
+  });
+  $("newcode").addEventListener("click", async () => {
+    const b = $("newcode");
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Sûr ? Les anciens liens ne marcheront plus"; return; }
+    const al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = new Uint32Array(10); crypto.getRandomValues(r);
+    const nc = Array.from(r, x => al[x % al.length]).join("");
+    const { error } = await db.from("settings").update({code_acces: nc, updated_at: new Date().toISOString()}).eq("id", 1);
+    delete b.dataset.sure; b.textContent = "Changer le code";
+    if (error) { $("codemsg").textContent = errMsg(error); return; }
+    code = nc; showLink(); $("copylink").textContent = "Copier le lien";
+    $("codemsg").textContent = "Nouveau code enregistré. Envoie ce nouveau lien à tes clients.";
+  });
   $("sf").addEventListener("submit", async e => {
     e.preventDefault(); showErr("serr", ""); $("sok").textContent = "";
     const { error } = await db.from("settings").update({
