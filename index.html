@@ -193,6 +193,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
     <h2>Votre commande</h2>
     <div class="card">
       <ul class="lines" id="lines"></ul>
+      <div class="total hidden" id="promoline" style="font-weight:600;font-size:16px;color:var(--rasp)"><span id="promolab">Réduction</span><span id="promoval"></span></div>
       <div class="total"><span>Total estimé</span><span id="tot">0 €</span></div>
       <p class="note" style="margin:6px 0 0">Hors frais éventuels (livraison, matériel, personnalisation, emballage), confirmés par la pâtisserie.</p>
     </div>
@@ -226,6 +227,9 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
       <p class="note" id="datehint"></p>
       <label for="note">Précisions (message sur le gâteau, allergies…)</label>
       <textarea id="note" maxlength="1000"></textarea>
+      <label for="promo">Code de réduction</label>
+      <div style="display:flex;gap:8px"><input id="promo" maxlength="30" autocomplete="off" autocapitalize="characters" placeholder="Si vous en avez un" style="text-transform:uppercase"><button type="button" class="ghost" id="promogo">Appliquer</button></div>
+      <p class="note hidden" id="promomsg" style="margin:6px 0 0" role="status"></p>
       <div id="ferr" class="err hidden" role="alert"></div>
       <div class="pricenote" style="margin-top:16px"><b>Des frais peuvent être ajoutés à votre commande</b> : frais de matériel, de personnalisation, d'emballage spécial, et de livraison si vous êtes livré. Le prix final vous sera confirmé par la pâtisserie avant validation.</div>
       <p class="note" style="margin:10px 0 0"><b>Attention :</b> une fois votre commande validée, toute annulation entraîne des frais fixés par la pâtisserie (voir les conditions).</p>
@@ -297,7 +301,9 @@ window.qrSvg = text => {
   catch (e) { return ""; }
 };
 window.FEES = [["fee_materiel", "Frais de matériel"], ["fee_perso", "Frais de personnalisation"], ["fee_emballage", "Frais d'emballage spécial"]];
-window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
+window.promoOff = o => { if (!o || !o.promo_kind) return 0; const b = Number(o.final_total ?? o.total) || 0, v = Number(o.promo_value) || 0; return Math.max(0, Math.min(b, o.promo_kind === "pct" ? Math.round(b * v) / 100 : v)); };
+window.promoTxt = o => o.promo_kind === "pct" ? Number(o.promo_value).toLocaleString("fr-FR") + " %" : eur(o.promo_value);
+window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
 </script>
 <script>
 {
@@ -345,7 +351,11 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     $("bartot").textContent = eur(total);
     $("lines").innerHTML = sel.map(o => `<li><span>${cart[o.key]} × ${esc(o.name)}${o.persons ? " (" + esc(o.persons) + " pers.)" : ""}</span><span class="price">${eur(o.price * cart[o.key])}</span></li>`).join("")
       || '<li class="muted">Aucun article choisi.</li>';
-    $("tot").textContent = eur(total);
+    const off = promo ? promoOff({total, promo_kind: promo.kind, promo_value: promo.value}) : 0;
+    $("promoline").classList.toggle("hidden", !promo);
+    if (promo) { $("promolab").textContent = "Réduction " + promo.code + " (" + promoTxt({promo_kind: promo.kind, promo_value: promo.value}) + ")"; $("promoval").textContent = "− " + eur(off); }
+    $("tot").textContent = eur(total - off);
+    $("bartot").textContent = eur(total - off);
     if (!n) $("formzone").classList.add("hidden");
   }
 
@@ -388,6 +398,26 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     $("carte").classList.add("hidden"); $("formzone").classList.add("hidden"); $("bar").classList.add("hidden");
     $("qualzone").classList.remove("hidden");
   });
+
+  // Code de réduction
+  let promo = null;
+  function promoMsg(t, bad) { $("promomsg").textContent = t; $("promomsg").style.color = bad ? "var(--rasp)" : ""; $("promomsg").classList.toggle("hidden", !t); }
+  $("promogo").addEventListener("click", async () => {
+    const c = $("promo").value.trim().toUpperCase();
+    if (promo && promo.code === c) return;
+    promo = null; render();
+    if (!c) return promoMsg("");
+    $("promogo").disabled = true;
+    const { data, error } = await db.rpc("check_promo", {p_code: accessCode, p_promo: c});
+    $("promogo").disabled = false;
+    if (error) return promoMsg(errMsg(error), true);
+    if (!data || !data.ok) return promoMsg((data && data.msg) || "Code invalide.", true);
+    promo = {code: data.code, kind: data.kind, value: Number(data.value)};
+    promoMsg("✓ Code appliqué : " + promoTxt({promo_kind: promo.kind, promo_value: promo.value}) + " de réduction sur les gâteaux.");
+    render();
+  });
+  $("promo").addEventListener("input", () => { if (promo && $("promo").value.trim().toUpperCase() !== promo.code) { promo = null; promoMsg(""); render(); } });
+  $("promo").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("promogo").click(); } });
 
   let mode = "";
   $("mode").addEventListener("click", e => {
@@ -434,13 +464,14 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     else if (!date) msg = "Choisissez une date de retrait.";
     else if (!accepted) msg = "Acceptez d'abord les conditions de vente (en haut de la page).";
     else if (date < $("date").min) msg = "Cette date est trop proche : " + $("datehint").textContent;
+    else if ($("promo").value.trim() && !promo) msg = "Appuyez sur « Appliquer » pour valider votre code de réduction (ou effacez-le).";
     if (msg) { err.textContent = msg; err.classList.remove("hidden"); return; }
     $("send").disabled = true; $("send").textContent = "Envoi…";
     const { data, error } = await db.rpc("place_order", {
       p_code: accessCode, p_quality: quality, p_mode: mode,
       p_address: mode === "livraison" ? {street: $("street").value.trim(), zip: $("zip").value.trim(), city: $("city").value.trim(), info: $("addrinfo").value.trim()} : null,
       p_name: name, p_phone: phone, p_email: $("email").value.trim(), p_date: date,
-      p_time: $("time").value, p_note: $("note").value.trim(), p_items: items
+      p_time: $("time").value, p_note: $("note").value.trim(), p_items: items, p_promo: promo ? promo.code : null
     });
     $("send").disabled = false; $("send").textContent = "Envoyer ma commande";
     if (error) { err.textContent = errMsg(error); err.classList.remove("hidden"); return; }

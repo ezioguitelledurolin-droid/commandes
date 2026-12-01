@@ -195,7 +195,9 @@ window.qrSvg = text => {
   catch (e) { return ""; }
 };
 window.FEES = [["fee_materiel", "Frais de matériel"], ["fee_perso", "Frais de personnalisation"], ["fee_emballage", "Frais d'emballage spécial"]];
-window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
+window.promoOff = o => { if (!o || !o.promo_kind) return 0; const b = Number(o.final_total ?? o.total) || 0, v = Number(o.promo_value) || 0; return Math.max(0, Math.min(b, o.promo_kind === "pct" ? Math.round(b * v) / 100 : v)); };
+window.promoTxt = o => o.promo_kind === "pct" ? Number(o.promo_value).toLocaleString("fr-FR") + " %" : eur(o.promo_value);
+window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
 </script>
 <script>
 {
@@ -226,11 +228,13 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     const items = `<ul class="lines">${(o.items || []).map(i =>
       `<li><span>${esc(i.qty)} × ${esc(i.name)}</span><span class="price">${eur(i.price * i.qty)}</span></li>`).join("")}</ul>`;
     if (o.final_total === null || o.final_total === undefined) {
-      return items + `<div class="total"><span>Total estimé</span><span>${eur(o.total)}</span></div>
+      return items + (o.promo_kind ? `<div class="total" style="font-size:16px;color:var(--rasp)"><span>Réduction ${esc(o.promo_code)} (${esc(promoTxt(o))})</span><span>− ${eur(promoOff(o))}</span></div>` : "") +
+        `<div class="total"><span>Total estimé</span><span>${eur(o.total - promoOff(o))}</span></div>
         <p class="note" style="margin:6px 0 0">Prix indicatif. Le prix final (selon le nombre de personnes${o.mode === "livraison" ? ", les frais de livraison" : ""}
         et d'éventuels frais de matériel, de personnalisation ou d'emballage spécial) s'affichera ici dès que la pâtisserie l'aura confirmé.</p>`;
     }
     const rows = [[o.persons ? `Gâteaux pour ${esc(o.persons)} personnes` : "Gâteaux", eur(o.final_total)]];
+    if (o.promo_kind) rows.push([`Réduction ${esc(o.promo_code)} (${esc(promoTxt(o))})`, "− " + eur(promoOff(o))]);
     if (o.mode === "livraison") rows.push(["Frais de livraison", o.delivery_fee !== null ? eur(o.delivery_fee) : "à confirmer"]);
     FEES.forEach(([k, l]) => { if (o[k] !== null && o[k] !== undefined) rows.push([l, eur(o[k])]); });
     return `<details><summary class="note" style="cursor:pointer;margin-bottom:6px">Voir le détail de la carte</summary>${items}</details>

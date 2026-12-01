@@ -185,6 +185,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
       <button data-t="ok" aria-pressed="false">Validées</button>
       <button data-t="old" aria-pressed="false">Historique</button>
       <button data-t="prods" aria-pressed="false">Produits</button>
+      <button data-t="promos" aria-pressed="false">Réductions</button>
       <button data-t="set" aria-pressed="false">Réglages</button>
     </div>
 
@@ -234,6 +235,27 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
         </form>
       </div>
       <div id="plist" class="card" style="margin-top:16px"></div>
+    </div>
+
+    <div id="promos" class="hidden" style="margin-top:16px">
+      <div class="card">
+        <h3>Créer un code de réduction</h3>
+        <p class="note" style="margin:6px 0 0">Le client le tape en commandant. La réduction s'applique sur le prix des gâteaux (pas sur la livraison ni les frais).</p>
+        <form id="prf" novalidate>
+          <div class="row">
+            <div><label for="prc">Code *</label><input id="prc" maxlength="30" autocomplete="off" autocapitalize="characters" placeholder="Ex. : NOEL10" style="text-transform:uppercase"></div>
+            <div><label for="prk">Type de réduction</label><select id="prk"><option value="pct">En pourcentage (%)</option><option value="eur">En euros (€)</option></select></div>
+          </div>
+          <div class="row">
+            <div><label for="prv" id="prvl">Réduction (%) *</label><input id="prv" type="number" step="0.01" min="0" inputmode="decimal"></div>
+            <div><label for="pre">Valable jusqu'au (facultatif)</label><input id="pre" type="date"></div>
+          </div>
+          <label for="prm">Nombre d'utilisations max (facultatif)</label><input id="prm" type="number" min="1" inputmode="numeric" placeholder="Illimité">
+          <div id="prerr" class="err hidden" role="alert"></div>
+          <div class="actions"><button type="submit">Créer le code</button></div>
+        </form>
+      </div>
+      <div id="prlist" class="card" style="margin-top:16px"></div>
     </div>
 
     <div id="set" class="hidden card" style="margin-top:16px">
@@ -292,7 +314,9 @@ window.qrSvg = text => {
   catch (e) { return ""; }
 };
 window.FEES = [["fee_materiel", "Frais de matériel"], ["fee_perso", "Frais de personnalisation"], ["fee_emballage", "Frais d'emballage spécial"]];
-window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
+window.promoOff = o => { if (!o || !o.promo_kind) return 0; const b = Number(o.final_total ?? o.total) || 0, v = Number(o.promo_value) || 0; return Math.max(0, Math.min(b, o.promo_kind === "pct" ? Math.round(b * v) / 100 : v)); };
+window.promoTxt = o => o.promo_kind === "pct" ? Number(o.promo_value).toLocaleString("fr-FR") + " %" : eur(o.promo_value);
+window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
 </script>
 <script>
 {
@@ -349,6 +373,8 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     $("orders").classList.toggle("hidden", !GROUPS[tab]);
     $("prods").classList.toggle("hidden", tab !== "prods");
     $("set").classList.toggle("hidden", tab !== "set");
+    $("promos").classList.toggle("hidden", tab !== "promos");
+    if (tab === "promos") loadPromos();
     renderOrders();
   });
 
@@ -501,6 +527,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     (o.items || []).forEach(i => L.push("- " + i.qty + " × " + i.name));
     L.push("", "Prix :");
     L.push("- Gâteaux : " + eur(o.final_total ?? o.total));
+    if (o.promo_kind) L.push("- Réduction " + o.promo_code + " (" + promoTxt(o) + ") : − " + eur(promoOff(o)));
     if (lv) L.push("- Frais de livraison : " + (o.delivery_fee !== null ? eur(o.delivery_fee) : "à confirmer"));
     FEES.forEach(([k, l]) => { if (o[k] !== null && o[k] !== undefined) L.push("- " + l + " : " + eur(o[k])); });
     L.push("Total à payer : " + eur(orderTotal(o)), "");
@@ -534,13 +561,14 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
           </div>
           <p style="margin:12px 0 0;font-weight:600">Frais en plus (laisse vide si aucun)</p>
           <div class="fees">${FEES.map(([k, l]) => `<div><label>${l} (€)</label><input class="fx" data-k="${k}" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(o[k] ?? "")}" placeholder="Aucun"></div>`).join("")}</div>
+          ${o.promo_kind ? `<div class="total" style="font-size:16px"><span>Réduction ${esc(o.promo_code)} (${esc(promoTxt(o))})</span><span class="poff">− ${eur(promoOff({...o, final_total: fin}))}</span></div>` : ""}
           <div class="total"><span>Total à payer</span><span class="ptot">${eur(orderTotal({...o, final_total: fin}))}</span></div>
           <div class="actions" style="margin-top:6px"><button class="small ghost" data-a="saveprice">Enregistrer le prix</button><span class="note psaved">${o.final_total !== null ? "Prix confirmé au client" : "Prix pas encore confirmé"}</span></div>
         </div>` : o.status === "annulee" ? "" : `<div class="total"><span>Total</span><span>${eur(orderTotal(o))}</span></div>`;
       return `<article class="card" style="margin-bottom:12px" data-id="${esc(o.id)}">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
           <h3>${esc(o.customer_name)} <span class="muted" style="font-size:15px">· ${esc(o.code)}</span></h3>
-          <span><span class="pill ${o.quality === "entreprise" ? "q" : ""}">${o.quality === "entreprise" ? "Entreprise" : "Maison"}</span> <span class="pill ${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span></span>
+          <span><span class="pill ${o.quality === "entreprise" ? "q" : ""}">${o.quality === "entreprise" ? "Entreprise" : "Maison"}</span> <span class="pill ${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span>${o.promo_kind ? ` <span class="pill">🏷️ ${esc(o.promo_code)} −${esc(promoTxt(o))}</span>` : ""}</span>
         </div>
         <p style="margin:6px 0">${o.status === "autre_date"
           ? `Demandé : ${esc(frDate(o.preferred_date))} → proposé : <b>${esc(frDate(o.proposed_date))}</b>`
@@ -671,7 +699,10 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     const card = e.target.closest("article"); if (!card || !e.target.matches(".pfin,.pliv,.fx")) return;
     const n = s => Number(String(s || "0").replace(",", ".")) || 0;
     const fi = card.querySelector(".pfin"), li = card.querySelector(".pliv");
-    let t = n(fi && fi.value) + n(li && li.value);
+    const o = orders.find(x => x.id === card.dataset.id) || {};
+    const base = fi ? n(fi.value) : Number(o.final_total ?? o.total) || 0, off = promoOff({...o, final_total: base});
+    if (card.querySelector(".poff")) card.querySelector(".poff").textContent = "− " + eur(off);
+    let t = base - off + n(li && li.value);
     card.querySelectorAll(".fx").forEach(x => t += n(x.value));
     card.querySelector(".ptot").textContent = eur(t);
   }
@@ -809,6 +840,48 @@ window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fe
     if (error) return showErr("perr", errMsg(error));
     if (old && old !== row.photo_url && phPath(old)) db.storage.from("photos").remove([phPath(old)]).catch(() => {});
     resetPF(); loadProducts();
+  });
+
+  // ---------- Codes de réduction ----------
+  let promos = [];
+  $("prk").addEventListener("change", () => $("prvl").textContent = $("prk").value === "pct" ? "Réduction (%) *" : "Réduction (€) *");
+  async function loadPromos() {
+    const { data, error } = await db.from("promo_codes").select("*").order("created_at", {ascending: false});
+    if (error) { $("prlist").innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
+    promos = data || [];
+    const today = isoLocal(new Date());
+    $("prlist").innerHTML = promos.length ? promos.map(p => {
+      const st = !p.active ? "Désactivé" : (p.expires && p.expires < today) ? "Expiré" : (p.max_uses && p.uses >= p.max_uses) ? "Épuisé" : "Actif";
+      return `<div class="prod" data-id="${esc(p.id)}">
+        <div><h3 style="letter-spacing:.04em">${esc(p.code)} <span class="pill ${st === "Actif" ? "validee" : "annulee"}">${st}</span></h3>
+          <div class="note"><b>−${esc(promoTxt({promo_kind: p.kind, promo_value: p.value}))}</b> · utilisé ${p.uses} fois${p.max_uses ? " sur " + p.max_uses : ""}${p.expires ? " · jusqu'au " + esc(frDate(p.expires)) : ""}</div></div>
+        <div class="actions" style="margin:0"><button class="small ghost" data-pr="toggle">${p.active ? "Désactiver" : "Réactiver"}</button><button class="small ghost" data-pr="del">Supprimer</button></div>
+      </div>`; }).join("") : '<div class="empty">Aucun code pour l\'instant. Crée ton premier code ci-dessus.</div>';
+  }
+  $("prlist").addEventListener("click", async e => {
+    const b = e.target.closest("button[data-pr]"); if (!b) return;
+    const p = promos.find(x => x.id === b.closest(".prod").dataset.id); if (!p) return;
+    if (b.dataset.pr === "del" && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Sûr ?"; return; }
+    b.disabled = true;
+    const { error } = b.dataset.pr === "del"
+      ? await db.from("promo_codes").delete().eq("id", p.id)
+      : await db.from("promo_codes").update({active: !p.active}).eq("id", p.id);
+    if (error) { b.disabled = false; return showErr("prerr", errMsg(error)); }
+    loadPromos();
+  });
+  $("prf").addEventListener("submit", async e => {
+    e.preventDefault(); showErr("prerr", "");
+    const code = $("prc").value.trim().toUpperCase().replace(/\s+/g, "");
+    const kind = $("prk").value, value = Number(String($("prv").value).replace(",", "."));
+    const mx = $("prm").value.trim() ? parseInt($("prm").value) : null;
+    if (!/^[A-Z0-9_-]{2,30}$/.test(code)) return showErr("prerr", "Le code doit faire au moins 2 caractères, sans espace ni accent (lettres, chiffres, - ou _).");
+    if (!(value > 0)) return showErr("prerr", "Indique le montant de la réduction.");
+    if (kind === "pct" && value > 100) return showErr("prerr", "Une réduction en % ne peut pas dépasser 100 %.");
+    if (mx !== null && !(mx >= 1)) return showErr("prerr", "Le nombre d'utilisations doit être d'au moins 1.");
+    const { error } = await db.from("promo_codes").insert({code, kind, value, expires: $("pre").value || null, max_uses: mx});
+    if (error) return showErr("prerr", /duplicate|unique/i.test(error.message) ? "Ce code existe déjà." : errMsg(error));
+    $("prc").value = ""; $("prv").value = ""; $("pre").value = ""; $("prm").value = "";
+    loadPromos();
   });
 
   // ---------- Réglages ----------
