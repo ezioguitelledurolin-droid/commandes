@@ -85,6 +85,26 @@ footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
 .qcard .qt{font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--rasp)}
 .qcard .qs{font-weight:400;color:var(--soft);font-size:15px}
 .pill.q{background:var(--rasp);color:var(--rasp-ink)}
+.pricenote{background:var(--pist);color:var(--pist-ink);border-radius:14px;padding:12px 14px;margin:12px 0 6px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chips button{background:transparent;color:var(--ink);border:2px solid var(--line);padding:0 6px}
+.chips button[aria-checked=true]{background:var(--rasp);color:var(--rasp-ink);border-color:var(--rasp)}
+.chips.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pricebox{background:var(--pist);color:var(--pist-ink);border-radius:14px;padding:4px 14px 12px;margin-top:10px}
+.pricebox label{color:var(--pist-ink)}
+.ok{background:var(--ok);border-radius:12px;padding:10px 14px;margin:0 0 10px;font-weight:600}
+button.big{min-height:56px;font-size:18px;width:100%}
+.qrbox{background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px auto}
+.qrbox svg{width:220px;height:220px;display:block}
+.wrap.band{padding:28px max(4vw,16px)}
+.fees{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
+@media(max-width:600px){.fees{grid-template-columns:minmax(0,1fr)}}
+label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:16px 0 4px;cursor:pointer}
+label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--rasp)}
+.gate{border:2px solid var(--rasp)}
+.gate h2{color:var(--rasp)}
+.gl{padding-left:20px;margin:10px 0}
+.gl li{margin:8px 0}
 </style>
 </head>
 <body>
@@ -107,6 +127,7 @@ footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
   </section>
 
   <section id="app" class="hidden">
+    <div id="scan" class="hidden" style="margin-bottom:20px"></div>
     <div class="tabs" role="toolbar">
       <button data-t="todo" aria-pressed="true">À traiter <span id="ntodo"></span></button>
       <button data-t="ok" aria-pressed="false">Validées</button>
@@ -186,6 +207,13 @@ window.STATUS = {
 };
 window.errMsg = e => (e && (e.message || e.error_description)) ? String(e.message || e.error_description) : "Une erreur est survenue, réessaie.";
 window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
+window.siteBase = location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
+window.qrSvg = text => {
+  try { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag(6, 2); }
+  catch (e) { return ""; }
+};
+window.FEES = [["fee_materiel", "Frais de matériel"], ["fee_perso", "Frais de personnalisation"], ["fee_emballage", "Frais d'emballage spécial"]];
+window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
 </script>
 <script>
 {
@@ -246,10 +274,34 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
   });
 
   // ---------- Commandes ----------
+  const scanToken = (new URLSearchParams(location.search).get("r") || "").trim();
+  function renderScan() {
+    if (!/^[0-9a-f-]{36}$/i.test(scanToken)) return;
+    const o = orders.find(x => x.token === scanToken);
+    const box = $("scan"); box.classList.remove("hidden");
+    if (!o) { box.innerHTML = '<div class="card err" style="margin:0"><h3>QR code inconnu</h3><p style="margin:6px 0 0">Aucune commande ne correspond à ce QR code.</p></div>'; return; }
+    let warn = "", btn = "";
+    if (o.status === "retiree") warn = `<div class="ok">✓ Commande déjà remise.</div>`;
+    else if (o.status === "annulee") warn = `<div class="err" style="margin:0 0 10px">⚠️ Cette commande est annulée.</div>`;
+    else {
+      if (["en_attente", "autre_date"].includes(o.status)) warn = `<div class="err" style="margin:0 0 10px">⚠️ Attention : cette commande n'a pas encore été validée.</div>`;
+      btn = `<button class="big" data-a="done">Confirmer la remise</button>`;
+    }
+    box.innerHTML = `<h2 style="margin-bottom:10px">Commande scannée</h2>${warn}` +
+      cardHtml(o).replace('<div class="actions">', `<div class="actions">${btn}`) +
+      `<button class="small ghost" id="closescan" style="margin-top:4px">Fermer</button>`;
+    $("closescan").onclick = () => { box.classList.add("hidden"); try { history.replaceState(null, "", location.pathname); } catch (e) {} };
+  }
+
   async function loadOrders() {
     const { data, error } = await db.from("orders").select("*").order("created_at", {ascending: false}).limit(500);
     if (error) { $("orders").innerHTML = `<div class="err">${esc(errMsg(error))}</div>`; return; }
     orders = data || [];
+    if (/^[0-9a-f-]{36}$/i.test(scanToken) && !orders.some(x => x.token === scanToken)) {
+      const r = await db.from("orders").select("*").eq("token", scanToken).maybeSingle();
+      if (r.data) orders.push(r.data);
+    }
+    renderScan();
     const n = orders.filter(o => o.status === "en_attente").length;
     $("ntodo").textContent = n ? "(" + n + ")" : "";
     document.title = (n ? "(" + n + ") " : "") + "Admin – Ezio Pâtisserie";
@@ -261,12 +313,31 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
     return `sms:${encodeURIComponent(tel)}?&body=${encodeURIComponent(txt)}`;
   }
 
-  function renderOrders() {
-    if (!GROUPS[tab]) return;
-    let list = orders.filter(o => GROUPS[tab].includes(o.status));
-    if (tab !== "old") list.sort((a, b) => String(a.final_date || a.preferred_date).localeCompare(String(b.final_date || b.preferred_date)));
-    if (!list.length) { $("orders").innerHTML = `<div class="card empty">${tab === "todo" ? "Aucune commande à traiter." : "Rien ici pour l'instant."}</div>`; return; }
-    $("orders").innerHTML = list.map(o => {
+  let justValidated = null;
+  function mailLink(o) {
+    const lv = o.mode === "livraison", ad = o.address || {};
+    const L = [];
+    L.push("Bonjour " + o.customer_name + ",", "");
+    L.push("Bonne nouvelle : votre commande " + o.code + " chez Ezio Pâtisserie est confirmée !", "");
+    L.push((lv ? "Livraison" : "Retrait en boutique") + " : " + frDate(o.final_date || o.preferred_date) + (o.preferred_time ? " (" + o.preferred_time + ")" : ""));
+    if (lv) L.push("Adresse : " + [ad.street, [ad.zip, ad.city].join(" ")].join(", ") + (ad.info ? " – " + ad.info : ""));
+    L.push("Pour : " + o.persons + " personnes", "", "Votre commande :");
+    (o.items || []).forEach(i => L.push("- " + i.qty + " × " + i.name));
+    L.push("", "Prix :");
+    L.push("- Gâteaux : " + eur(o.final_total ?? o.total));
+    if (lv) L.push("- Frais de livraison : " + (o.delivery_fee !== null ? eur(o.delivery_fee) : "à confirmer"));
+    FEES.forEach(([k, l]) => { if (o[k] !== null && o[k] !== undefined) L.push("- " + l + " : " + eur(o[k])); });
+    L.push("Total à payer : " + eur(orderTotal(o)), "");
+    L.push("Votre page de suivi et votre QR code (à présenter " + (lv ? "à la livraison" : "au retrait") + ") :", base + "suivi.html?t=" + o.token, "");
+    L.push("Merci pour votre commande !", "Ezio Pâtisserie");
+    return "mailto:" + encodeURIComponent(o.email) + "?subject=" + encodeURIComponent("Commande " + o.code + " confirmée – Ezio Pâtisserie") + "&body=" + encodeURIComponent(L.join("\n"));
+  }
+  function mailBtn(o) {
+    if (!o.email || !["validee", "prete"].includes(o.status)) return "";
+    return `<a class="btn small ${o.mail_sent_at ? "ghost" : ""}" style="min-height:38px" data-mail="${esc(o.id)}" href="${esc(mailLink(o))}">📧 ${o.mail_sent_at ? "Renvoyer le mail" : "Envoyer le mail de confirmation"}</a>`;
+  }
+
+  function cardHtml(o) {
       const link = base + "suivi.html?t=" + o.token;
       const d = o.final_date || o.preferred_date;
       let act = "";
@@ -275,7 +346,21 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
       if (o.status === "autre_date") act = `<span class="note">En attente de la réponse du client.</span>
         <button class="small ghost" data-a="other">Changer la date proposée</button><button class="small ghost" data-a="cancel">Annuler</button>`;
       if (o.status === "validee") act = `<button class="small" data-a="ready">Marquer prête</button><button class="small ghost" data-a="cancel">Annuler</button>`;
-      if (o.status === "prete") act = `<button class="small" data-a="done">Marquer retirée</button>`;
+      if (o.status === "prete") act = `<button class="small" data-a="done">${o.mode === "livraison" ? "Marquer livrée" : "Marquer retirée"}</button>`;
+      const open = !["retiree", "annulee"].includes(o.status);
+      const fin = o.final_total ?? o.total, fee = o.delivery_fee;
+      const addr = o.address || {};
+      const addrTxt = [addr.street, [addr.zip, addr.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+      const priceBox = open ? `<div class="pricebox">
+          <div class="row">
+            <div><label>Prix final des gâteaux (€)</label><input class="pfin" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(fin)}"></div>
+            ${o.mode === "livraison" ? `<div><label>Frais de livraison (€)</label><input class="pliv" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(fee ?? "")}" placeholder="À fixer"></div>` : ""}
+          </div>
+          <p style="margin:12px 0 0;font-weight:600">Frais en plus (laisse vide si aucun)</p>
+          <div class="fees">${FEES.map(([k, l]) => `<div><label>${l} (€)</label><input class="fx" data-k="${k}" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(o[k] ?? "")}" placeholder="Aucun"></div>`).join("")}</div>
+          <div class="total"><span>Total à payer</span><span class="ptot">${eur(orderTotal({...o, final_total: fin}))}</span></div>
+          <div class="actions" style="margin-top:6px"><button class="small ghost" data-a="saveprice">Enregistrer le prix</button><span class="note psaved">${o.final_total !== null ? "Prix confirmé au client" : "Prix pas encore confirmé"}</span></div>
+        </div>` : `<div class="total"><span>Total</span><span>${eur(orderTotal(o))}</span></div>`;
       return `<article class="card" style="margin-bottom:12px" data-id="${esc(o.id)}">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
           <h3>${esc(o.customer_name)} <span class="muted" style="font-size:15px">· ${esc(o.code)}</span></h3>
@@ -283,13 +368,17 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
         </div>
         <p style="margin:6px 0">${o.status === "autre_date"
           ? `Demandé : ${esc(frDate(o.preferred_date))} → proposé : <b>${esc(frDate(o.proposed_date))}</b>`
-          : `Retrait : <b>${esc(frDate(d))}</b>`}${o.preferred_time ? " · " + esc(o.preferred_time) : ""}</p>
+          : `${o.mode === "livraison" ? "Livraison" : "Retrait"} : <b>${esc(frDate(d))}</b>`}${o.preferred_time ? " · " + esc(o.preferred_time) : ""}</p>
+        <p style="margin:0 0 6px">👥 <b>${esc(o.persons || "?")} personnes</b> · ${o.mode === "livraison" ? "🚚 Livraison" : "🏪 Retrait en boutique"}</p>
+        ${o.mode === "livraison" ? `<p class="note" style="margin:0 0 6px">📍 <a href="https://maps.google.com/?q=${encodeURIComponent(addrTxt)}">${esc(addrTxt)}</a>${addr.info ? " · " + esc(addr.info) : ""}</p>` : ""}
         <p class="note" style="margin:0">📞 <a href="tel:${esc(String(o.phone).replace(/[^\d+]/g, ""))}">${esc(o.phone)}</a>${o.email ? " · " + esc(o.email) : ""}</p>
         <ul class="lines" style="margin-top:8px">${(o.items || []).map(i => `<li><span>${esc(i.qty)} × ${esc(i.name)}</span><span class="price">${eur(i.price * i.qty)}</span></li>`).join("")}</ul>
-        <div class="total"><span>Total TTC</span><span>${eur(o.total)}</span></div>
+        <div class="total" style="font-size:15px;font-weight:600"><span>Total estimé (carte)</span><span>${eur(o.total)}</span></div>
+        ${priceBox}
         ${o.note ? `<p style="margin:8px 0 0"><b>Note du client :</b> ${esc(o.note)}</p>` : ""}
         ${o.admin_message ? `<p class="note" style="margin:6px 0 0">Ton message : ${esc(o.admin_message)}</p>` : ""}
-        <div class="actions">${act}
+        ${o.mail_sent_at ? `<p class="note" style="margin:8px 0 0">📧 Mail de confirmation ouvert le ${esc(new Date(o.mail_sent_at).toLocaleString("fr-FR", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}))}</p>` : ""}
+        <div class="actions">${mailBtn(o)}${act}
           <a class="btn ghost small" style="min-height:38px" href="${esc(smsLink(o, "Bonjour, voici le suivi de votre commande " + o.code + " chez Ezio Pâtisserie : " + link))}">SMS au client</a>
           <button class="small ghost" data-a="copy" data-link="${esc(link)}">Copier le lien de suivi</button>
         </div>
@@ -300,7 +389,20 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
         </div>
         <div class="oerr err hidden" role="alert"></div>
       </article>`;
-    }).join("");
+  }
+
+  function renderOrders() {
+    if (!GROUPS[tab]) return;
+    let list = orders.filter(o => GROUPS[tab].includes(o.status));
+    if (tab !== "old") list.sort((a, b) => String(a.final_date || a.preferred_date).localeCompare(String(b.final_date || b.preferred_date)));
+    const jv = justValidated && orders.find(x => x.id === justValidated);
+    const banner = jv && !jv.mail_sent_at ? `<article class="card" style="margin-bottom:12px;border-color:var(--rasp);border-width:2px" data-id="${esc(jv.id)}">
+        <h3>✓ Commande ${esc(jv.code)} validée</h3>
+        <p style="margin:6px 0 0">Envoie maintenant le mail de confirmation à ${esc(jv.customer_name)} :</p>
+        <div class="actions">${mailBtn(jv)}<button class="small ghost" data-a="hidebanner">Plus tard</button></div>
+      </article>` : "";
+    if (!list.length) { $("orders").innerHTML = banner + `<div class="card empty">${tab === "todo" ? "Aucune commande à traiter." : "Rien ici pour l'instant."}</div>`; return; }
+    $("orders").innerHTML = banner + list.map(cardHtml).join("");
   }
 
   async function upd(id, patch, card) {
@@ -309,11 +411,31 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
     await loadOrders();
   }
 
-  $("orders").addEventListener("click", async e => {
+  function readPrices(o, card) {
+    const er = card.querySelector(".oerr");
+    const fi = card.querySelector(".pfin"), li = card.querySelector(".pliv");
+    const num = v => { v = String(v ?? "").trim().replace(",", "."); return v === "" ? null : Number(v); };
+    const fin = fi ? num(fi.value) : o.final_total, fee = li ? num(li.value) : null;
+    let m = "";
+    if (fin === null || !(fin >= 0)) m = "Indique le prix final des gâteaux.";
+    else if (o.mode === "livraison" && (fee === null || !(fee >= 0))) m = "Indique les frais de livraison.";
+    if (m) { er.textContent = m; er.classList.remove("hidden"); return null; }
+    const out = {final_total: fin, delivery_fee: o.mode === "livraison" ? fee : null};
+    for (const x of card.querySelectorAll(".fx")) {
+      const v = num(x.value);
+      if (v !== null && !(v >= 0)) { er.textContent = "Montant de frais invalide."; er.classList.remove("hidden"); return null; }
+      out[x.dataset.k] = v;
+    }
+    return out;
+  }
+
+  async function onOrderClick(e) {
     const b = e.target.closest("button[data-a]"); if (!b) return;
     const card = b.closest("article"), o = orders.find(x => x.id === card.dataset.id); if (!o) return;
     const a = b.dataset.a;
-    if (a === "valid") return upd(o.id, {status: "validee", final_date: o.preferred_date}, card);
+    if (a === "saveprice") { const p = readPrices(o, card); if (p) return upd(o.id, p, card); return; }
+    if (a === "valid") { const p = readPrices(o, card); if (p) { justValidated = o.id; return upd(o.id, {...p, status: "validee", final_date: o.preferred_date}, card); } return; }
+    if (a === "hidebanner") { justValidated = null; renderOrders(); return; }
     if (a === "ready") return upd(o.id, {status: "prete"}, card);
     if (a === "done") return upd(o.id, {status: "retiree"}, card);
     if (a === "cancel") {
@@ -335,7 +457,30 @@ window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
       try { await navigator.clipboard.writeText(b.dataset.link); b.textContent = "Lien copié ✓"; }
       catch { b.textContent = "Copie impossible"; }
     }
-  });
+  }
+  async function onMailClick(e) {
+    const m = e.target.closest("a[data-mail]"); if (!m) return;
+    const id = m.dataset.mail;
+    setTimeout(async () => {
+      await db.from("orders").update({mail_sent_at: new Date().toISOString()}).eq("id", id);
+      if (justValidated === id) justValidated = null;
+      loadOrders();
+    }, 800);
+  }
+  $("orders").addEventListener("click", onMailClick);
+  $("scan").addEventListener("click", onMailClick);
+  $("orders").addEventListener("click", onOrderClick);
+  $("scan").addEventListener("click", onOrderClick);
+  $("orders").addEventListener("input", onPriceInput);
+  $("scan").addEventListener("input", onPriceInput);
+  function onPriceInput(e) {
+    const card = e.target.closest("article"); if (!card || !e.target.matches(".pfin,.pliv,.fx")) return;
+    const n = s => Number(String(s || "0").replace(",", ".")) || 0;
+    const fi = card.querySelector(".pfin"), li = card.querySelector(".pliv");
+    let t = n(fi && fi.value) + n(li && li.value);
+    card.querySelectorAll(".fx").forEach(x => t += n(x.value));
+    card.querySelector(".ptot").textContent = eur(t);
+  }
 
   // ---------- Produits ----------
   async function loadProducts() {

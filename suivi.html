@@ -85,14 +85,73 @@ footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
 .qcard .qt{font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--rasp)}
 .qcard .qs{font-weight:400;color:var(--soft);font-size:15px}
 .pill.q{background:var(--rasp);color:var(--rasp-ink)}
+.pricenote{background:var(--pist);color:var(--pist-ink);border-radius:14px;padding:12px 14px;margin:12px 0 6px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chips button{background:transparent;color:var(--ink);border:2px solid var(--line);padding:0 6px}
+.chips button[aria-checked=true]{background:var(--rasp);color:var(--rasp-ink);border-color:var(--rasp)}
+.chips.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pricebox{background:var(--pist);color:var(--pist-ink);border-radius:14px;padding:4px 14px 12px;margin-top:10px}
+.pricebox label{color:var(--pist-ink)}
+.ok{background:var(--ok);border-radius:12px;padding:10px 14px;margin:0 0 10px;font-weight:600}
+button.big{min-height:56px;font-size:18px;width:100%}
+.qrbox{background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px auto}
+.qrbox svg{width:220px;height:220px;display:block}
+.wrap.band{padding:28px max(4vw,16px)}
+.fees{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
+@media(max-width:600px){.fees{grid-template-columns:minmax(0,1fr)}}
+label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:16px 0 4px;cursor:pointer}
+label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--rasp)}
+.gate{border:2px solid var(--rasp)}
+.gate h2{color:var(--rasp)}
+.gl{padding-left:20px;margin:10px 0}
+.gl li{margin:8px 0}
+</style>
+<style>
+.hero{background:var(--rasp);color:var(--rasp-ink);padding:24px max(5vw,16px) 64px}
+.hero small{opacity:.85;font-size:14px}
+.hero h1{margin-top:6px}
+.hero p{margin:8px 0 0;opacity:.95;max-width:52ch}
+.lift{margin-top:-44px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:4px 0 2px;list-style:none;padding:0}
+.steps li{position:relative;text-align:center;font-size:13px;color:var(--soft);padding-top:34px}
+.steps li::before{content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:20px;height:20px;border-radius:50%;background:var(--card);border:3px solid var(--line);z-index:1}
+.steps li::after{content:"";position:absolute;top:17px;left:-50%;width:100%;height:3px;background:var(--line)}
+.steps li:first-child::after{display:none}
+.steps li.done{color:var(--ink);font-weight:600}
+.steps li.done::before{background:var(--rasp);border-color:var(--rasp)}
+.steps li.done::after{background:var(--rasp)}
+.steps li.now::before{box-shadow:0 0 0 6px color-mix(in srgb,var(--rasp) 22%,transparent)}
+.facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:0}
+.facts div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.facts dt{font-size:13px;color:var(--soft)}
+.facts dd{margin:2px 0 0;font-weight:600}
+.facts .wide{grid-column:1/-1}
+.sec{margin-top:16px}
+.sec h2{font-size:22px;margin-bottom:8px}
+.qrwrap{text-align:center}
+.alert{border-radius:16px;padding:14px 16px;margin-top:16px}
+.alert.warn{background:var(--warn)}
+.alert.okk{background:var(--ok)}
+.alert.grey{background:var(--line)}
+.alert p{margin:0}
+.fees .total{font-size:16px;font-weight:600}
+.updated{font-size:13px;color:var(--soft);text-align:center;margin-top:18px}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><h1>Suivi de commande</h1><p>Ezio Pâtisserie</p></div></header>
-<main class="wrap band">
-  <div id="box" class="card" aria-live="polite"><div class="empty">Chargement…</div></div>
-  <p style="margin-top:20px"><a href="./">← Retour à la carte</a></p>
+<header class="hero">
+  <div class="wrap">
+    <small>Ezio Pâtisserie · Suivi de commande</small>
+    <h1 id="title">Chargement…</h1>
+    <p id="sub"></p>
+  </div>
+</header>
+<main class="wrap lift" aria-live="polite">
+  <div id="box"><div class="card empty">Chargement de votre commande…</div></div>
+  <p class="updated" id="upd"></p>
+  <p style="text-align:center;margin:6px 0 40px"><a href="./">← Retour à la carte</a><br><span class="note"><a href="conditions.html#cgv">Conditions de vente</a> · <a href="conditions.html#confidentialite">Confidentialité</a></span></p>
 </main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 // Configuration publique (clé "publishable" : faite pour être dans le navigateur)
@@ -114,57 +173,146 @@ window.STATUS = {
 };
 window.errMsg = e => (e && (e.message || e.error_description)) ? String(e.message || e.error_description) : "Une erreur est survenue, réessaie.";
 window.db = window.supabase.createClient(window.SB_URL, window.SB_KEY);
+window.siteBase = location.href.split(/[?#]/)[0].replace(/[^/]*$/, "");
+window.qrSvg = text => {
+  try { const q = qrcode(0, "M"); q.addData(text); q.make(); return q.createSvgTag(6, 2); }
+  catch (e) { return ""; }
+};
+window.FEES = [["fee_materiel", "Frais de matériel"], ["fee_perso", "Frais de personnalisation"], ["fee_emballage", "Frais d'emballage spécial"]];
+window.orderTotal = o => Number(o.final_total ?? o.total) + Number(o.delivery_fee || 0) + FEES.reduce((s, [k]) => s + Number(o[k] || 0), 0);
 </script>
 <script>
 {
-  const box = document.getElementById("box");
-  const token = new URLSearchParams(location.search).get("t") || "";
+  const $ = id => document.getElementById(id);
+  const token = (new URLSearchParams(location.search).get("t") || "").trim();
   const okToken = /^[0-9a-f-]{36}$/i.test(token);
+  let last = "", busy = false;
+
+  const STEP = {en_attente: 0, autre_date: 0, validee: 1, prete: 2, retiree: 3};
+  const HEAD = {
+    en_attente: ["Commande reçue", "La pâtisserie va vérifier votre commande et confirmer la date et le prix."],
+    autre_date: ["Nouvelle date proposée", "La date demandée n'est pas possible. Répondez à la proposition ci-dessous."],
+    validee: ["Commande validée", "C'est confirmé ! Votre commande est en préparation."],
+    prete: ["Commande prête", "Votre commande vous attend."],
+    retiree: ["Commande remise", "Merci et bonne dégustation !"],
+    annulee: ["Commande annulée", "Cette commande a été annulée."]
+  };
+
+  function steps(o) {
+    const cur = STEP[o.status];
+    const lv = o.mode === "livraison";
+    const labels = ["Reçue", "Validée", lv ? "En route" : "Prête", lv ? "Livrée" : "Remise"];
+    return `<ol class="steps" aria-label="Étapes de la commande">${labels.map((l, i) =>
+      `<li class="${i <= cur ? "done" : ""} ${i === cur ? "now" : ""}" ${i === cur ? 'aria-current="step"' : ""}>${l}</li>`).join("")}</ol>`;
+  }
+
+  function prices(o) {
+    const items = `<ul class="lines">${(o.items || []).map(i =>
+      `<li><span>${esc(i.qty)} × ${esc(i.name)}</span><span class="price">${eur(i.price * i.qty)}</span></li>`).join("")}</ul>`;
+    if (o.final_total === null || o.final_total === undefined) {
+      return items + `<div class="total"><span>Total estimé</span><span>${eur(o.total)}</span></div>
+        <p class="note" style="margin:6px 0 0">Prix indicatif. Le prix final (selon le nombre de personnes${o.mode === "livraison" ? ", les frais de livraison" : ""}
+        et d'éventuels frais de matériel, de personnalisation ou d'emballage spécial) s'affichera ici dès que la pâtisserie l'aura confirmé.</p>`;
+    }
+    const rows = [[`Gâteaux pour ${esc(o.persons)} personnes`, eur(o.final_total)]];
+    if (o.mode === "livraison") rows.push(["Frais de livraison", o.delivery_fee !== null ? eur(o.delivery_fee) : "à confirmer"]);
+    FEES.forEach(([k, l]) => { if (o[k] !== null && o[k] !== undefined) rows.push([l, eur(o[k])]); });
+    return `<details><summary class="note" style="cursor:pointer;margin-bottom:6px">Voir le détail de la carte</summary>${items}</details>
+      <div class="fees">${rows.map(([l, v]) => `<div class="total"><span>${l}</span><span>${v}</span></div>`).join("")}</div>
+      <div class="total" style="border-top:2px solid var(--line);margin-top:8px;padding-top:12px;font-size:20px"><span>Total à payer</span><span>${eur(orderTotal(o))}</span></div>`;
+  }
 
   function show(o) {
-    if (!o) { box.innerHTML = '<div class="empty">Commande introuvable. Vérifiez le lien.</div>'; return; }
-    let head = "";
-    if (o.status === "en_attente") head = `<p>Votre demande pour le <b>${esc(frDate(o.preferred_date))}</b> est bien reçue. La pâtisserie va la confirmer.</p>`;
-    if (o.status === "validee") head = `<p>C'est confirmé : retrait le <b>${esc(frDate(o.final_date || o.preferred_date))}</b>.</p>`;
-    if (o.status === "prete") head = `<p>Votre commande est prête, vous pouvez venir la chercher !</p>`;
-    if (o.status === "retiree") head = `<p>Commande retirée. Merci et bonne dégustation !</p>`;
-    if (o.status === "annulee") head = `<p>Cette commande est annulée.</p>`;
-    if (o.status === "autre_date") head = `
-      <div class="err" style="margin-top:0">
-        <p style="margin:0 0 6px">La date demandée (${esc(frDate(o.preferred_date))}) n'est pas possible.
-        La pâtisserie vous propose le <b>${esc(frDate(o.proposed_date))}</b>.</p>
-        <div class="actions"><button id="yes">Accepter cette date</button><button class="ghost" id="no">Refuser et annuler</button></div>
-      </div>`;
-    box.innerHTML = `
-      <p class="muted" style="margin:0">Commande</p>
-      <div class="code">${esc(o.code)}</div>
-      <p><span class="pill ${esc(o.status)}">${esc(STATUS[o.status] || o.status)}</span> <span class="pill">${o.quality === "entreprise" ? "Qualité entreprise" : "Qualité maison"}</span></p>
-      ${head}
-      ${o.admin_message ? `<p><b>Message de la pâtisserie :</b> ${esc(o.admin_message)}</p>` : ""}
-      <ul class="lines">${(o.items || []).map(i => `<li><span>${esc(i.qty)} × ${esc(i.name)}</span><span class="price">${eur(i.price * i.qty)}</span></li>`).join("")}</ul>
-      <div class="total"><span>Total TTC</span><span>${eur(o.total)}</span></div>
-      <div id="aerr" class="err hidden" role="alert"></div>`;
-    const yes = document.getElementById("yes"), no = document.getElementById("no");
+    if (!o) {
+      $("title").textContent = "Commande introuvable";
+      $("sub").textContent = "Vérifiez le lien reçu, ou contactez la pâtisserie.";
+      $("box").innerHTML = '<div class="card empty">Aucune commande ne correspond à ce lien.</div>';
+      return;
+    }
+    const [t, s] = HEAD[o.status] || [STATUS[o.status] || o.status, ""];
+    $("title").textContent = t; $("sub").textContent = s;
+    document.title = t + " – Ezio Pâtisserie";
+    const lv = o.mode === "livraison";
+    const d = o.final_date || o.preferred_date;
+    const a = o.address || {};
+    const closed = ["annulee", "retiree"].includes(o.status);
+
+    let alert = "";
+    if (o.status === "autre_date") alert = `<div class="alert warn">
+        <p>Vous aviez demandé le <b>${esc(frDate(o.preferred_date))}</b>. La pâtisserie vous propose le <b>${esc(frDate(o.proposed_date))}</b>.</p>
+        <div class="actions"><button id="yes">Accepter le ${esc(frDate(o.proposed_date))}</button><button class="ghost" id="no">Refuser et annuler</button></div>
+        <div id="aerr" class="err hidden" role="alert"></div></div>`;
+    if (o.status === "prete") alert = `<div class="alert okk"><p><b>${lv ? "Votre commande part en livraison." : "Votre commande est prête, vous pouvez venir la chercher."}</b> Pensez à présenter votre QR code.</p></div>`;
+    if (o.status === "annulee") alert = `<div class="alert grey"><p>Cette commande est annulée. Pour toute question, contactez la pâtisserie.</p></div>`;
+
+    $("box").innerHTML = `
+      <section class="card">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline">
+          <span class="note">Commande <b style="color:var(--ink);letter-spacing:.05em">${esc(o.code)}</b></span>
+          <span class="pill">${o.quality === "entreprise" ? "Qualité entreprise" : "Qualité maison"}</span>
+        </div>
+        ${o.status !== "annulee" ? steps(o) : ""}
+        ${alert}
+      </section>
+
+      ${!closed ? `<section class="card sec qrwrap">
+        <h2>Votre QR code</h2>
+        <div class="qrbox">${qrSvg(siteBase + "admin.html?r=" + token)}</div>
+        <p class="note" style="margin:4px 0 0">À présenter ${lv ? "au livreur" : "au retrait en boutique"}. Astuce : faites une capture d'écran.</p>
+      </section>` : ""}
+
+      <section class="card sec">
+        <h2>${lv ? "Livraison" : "Retrait"}</h2>
+        <dl class="facts">
+          <div><dt>${o.status === "autre_date" ? "Date demandée" : "Date"}</dt><dd>${esc(frDate(d))}</dd></div>
+          <div><dt>Moment</dt><dd>${esc(o.preferred_time || "Peu importe")}</dd></div>
+          <div><dt>Pour</dt><dd>${esc(o.persons || "?")} personnes</dd></div>
+          <div><dt>Mode</dt><dd>${lv ? "Livraison" : "En boutique"}</dd></div>
+          ${lv ? `<div class="wide"><dt>Adresse</dt><dd>${esc(a.street)}, ${esc(a.zip)} ${esc(a.city)}${a.info ? `<br><span class="note">${esc(a.info)}</span>` : ""}</dd></div>` : ""}
+        </dl>
+        ${o.note ? `<p style="margin:12px 0 0"><span class="note">Vos précisions :</span> ${esc(o.note)}</p>` : ""}
+        ${o.admin_message ? `<p style="margin:12px 0 0"><b>Message de la pâtisserie :</b> ${esc(o.admin_message)}</p>` : ""}
+      </section>
+
+      <section class="card sec">
+        <h2>Prix</h2>
+        ${prices(o)}
+      </section>
+
+      ${o.shop_phone ? `<section class="card sec" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div><b>Une question ?</b><br><span class="note">${esc(o.shop_phone)}</span></div>
+        <a class="btn" href="tel:${esc(String(o.shop_phone).replace(/[^\d+]/g, ""))}">Appeler la pâtisserie</a>
+      </section>` : ""}`;
+
+    const yes = $("yes"), no = $("no");
     if (yes) yes.addEventListener("click", () => answer(true));
     if (no) no.addEventListener("click", () => {
-      no.textContent = "Sûr ? Toucher encore pour annuler";
-      no.onclick = () => answer(false);
-    }, {once: true});
+      if (no.dataset.sure) return answer(false);
+      no.dataset.sure = 1; no.textContent = "Sûr ? Toucher encore pour annuler";
+    });
+    $("upd").textContent = "Mis à jour à " + new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) + " · la page se rafraîchit toute seule";
   }
 
   async function answer(ok) {
+    busy = true;
     const { data, error } = await db.rpc("answer_proposal", {p_token: token, p_accept: ok});
-    if (error) { const e = document.getElementById("aerr"); e.textContent = errMsg(error); e.classList.remove("hidden"); return; }
-    show(data);
+    busy = false;
+    if (error) { const e = $("aerr"); if (e) { e.textContent = errMsg(error); e.classList.remove("hidden"); } return; }
+    last = JSON.stringify(data); show(data);
   }
 
   async function load() {
     if (!okToken) { show(null); return; }
+    if (busy) return;
     const { data, error } = await db.rpc("get_order", {p_token: token});
-    if (error) { box.innerHTML = '<div class="empty">Impossible de charger la commande. Réessayez.</div>'; return; }
-    show(data);
+    if (error) { if (!last) { $("title").textContent = "Oups"; $("box").innerHTML = '<div class="card empty">Impossible de charger la commande. Réessayez dans un instant.</div>'; } return; }
+    const j = JSON.stringify(data);
+    if (j !== last) { last = j; show(data); }
+    else $("upd").textContent = "Mis à jour à " + new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) + " · la page se rafraîchit toute seule";
   }
   load();
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
 }
 </script>
 </body>

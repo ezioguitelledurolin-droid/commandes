@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Conditions – Ezio Pâtisserie</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600;700&display=swap">
+<style>
+/*
+VOICE: chaleureux, gourmand, net — une vitrine de pâtisserie de village.
+IDEA: le carnet de commande posé sur le comptoir, avec la vitrine au-dessus.
+PICTURE: la carte elle-même (produits + quantités) est l'image ; un bandeau framboise en tête.
+COLOUR: blanc, framboise #b0204f dominante, pistache #dfe8c4 en soutien, chocolat #2b1a14 pour l'encre.
+TYPE: Fraunces pour les titres, Inter pour le texte.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#1a1210);
+  --ink:light-dark(#2b1a14,#f4ece8);
+  --soft:light-dark(#6d5a52,#bfaea6);
+  --card:light-dark(#ffffff,#241916);
+  --line:light-dark(#eadfd9,#3a2a25);
+  --rasp:light-dark(#b0204f,#e0557f);
+  --rasp-ink:#ffffff;
+  --pist:light-dark(#dfe8c4,#2f3a1f);
+  --pist-ink:light-dark(#3c4a1c,#dfe8c4);
+  --warn:light-dark(#fff1d6,#3d2f12);
+  --ok:light-dark(#e2f2e4,#16301b);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;line-height:1.08;margin:0;text-wrap:balance;font-weight:600}
+h1{font-size:clamp(32px,7vw,48px)}h2{font-size:clamp(24px,4.5vw,32px)}h3{font-size:19px}
+a{color:var(--rasp)}
+.top{background:var(--rasp);color:var(--rasp-ink);padding:28px max(5vw,16px) 34px}
+.top p{margin:8px 0 0;opacity:.92;max-width:60ch;white-space:pre-line}
+.top small{display:block;margin-top:10px;opacity:.85}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(4vw,16px)}
+.band{padding:28px 0}
+.muted{color:var(--soft)}
+.note{font-size:14px;color:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.prod{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.prod:last-child{border-bottom:0}
+.prod .d{color:var(--soft);font-size:14px;margin-top:2px}
+.price{font-weight:600;white-space:nowrap}
+.qty{display:flex;align-items:center;gap:6px}
+.qty b{min-width:2ch;text-align:center;font-size:18px}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;min-height:44px;padding:0 20px;cursor:pointer;background:var(--rasp);color:var(--rasp-ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button.round{width:44px;padding:0;font-size:22px;background:var(--pist);color:var(--pist-ink)}
+button.ghost,.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.small{min-height:38px;padding:0 14px;font-size:14px}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--rasp);outline-offset:2px}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+input,textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;min-height:46px}
+textarea{min-height:90px;resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}}
+.cartbar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:12px max(4vw,16px);display:flex;justify-content:space-between;align-items:center;gap:12px;z-index:5}
+.cartbar strong{font-size:20px;white-space:nowrap}
+.lines{margin:0;padding:0;list-style:none}
+.lines li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.lines li:last-child{border-bottom:0}
+.total{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding-top:10px}
+.err{background:var(--warn);border-radius:12px;padding:10px 14px;margin-top:12px}
+.pill{display:inline-block;border-radius:999px;padding:3px 12px;font-size:14px;font-weight:600;white-space:nowrap;background:var(--pist);color:var(--pist-ink)}
+.pill.en_attente,.pill.autre_date{background:var(--warn);color:var(--ink)}
+.pill.validee,.pill.prete{background:var(--ok);color:var(--ink)}
+.pill.annulee{background:var(--line);color:var(--soft)}
+.code{font-family:Fraunces,Georgia,serif;font-size:clamp(34px,9vw,52px);letter-spacing:.06em;color:var(--rasp)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.tabs button{flex:none}
+.tabs button[aria-pressed=false]{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.hidden{display:none!important}
+.empty{text-align:center;padding:36px 12px;color:var(--soft)}
+footer{padding:30px 0 90px;font-size:14px;color:var(--soft);text-align:center}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}to{transform:none;opacity:1}}}
+.qgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media(max-width:600px){.qgrid{grid-template-columns:minmax(0,1fr)}}
+.qcard{flex-direction:column;align-items:flex-start;text-align:left;min-height:120px;border-radius:20px;padding:20px;background:var(--card);color:var(--ink);border:2px solid var(--line);gap:6px}
+.qcard:hover{border-color:var(--rasp)}
+.qcard .qt{font-family:Fraunces,Georgia,serif;font-size:24px;color:var(--rasp)}
+.qcard .qs{font-weight:400;color:var(--soft);font-size:15px}
+.pill.q{background:var(--rasp);color:var(--rasp-ink)}
+.pricenote{background:var(--pist);color:var(--pist-ink);border-radius:14px;padding:12px 14px;margin:12px 0 6px}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.chips button{background:transparent;color:var(--ink);border:2px solid var(--line);padding:0 6px}
+.chips button[aria-checked=true]{background:var(--rasp);color:var(--rasp-ink);border-color:var(--rasp)}
+.chips.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pricebox{background:var(--pist);color:var(--pist-ink);border-radius:14px;padding:4px 14px 12px;margin-top:10px}
+.pricebox label{color:var(--pist-ink)}
+.ok{background:var(--ok);border-radius:12px;padding:10px 14px;margin:0 0 10px;font-weight:600}
+button.big{min-height:56px;font-size:18px;width:100%}
+.qrbox{background:#fff;border-radius:18px;padding:14px;display:inline-block;margin:10px auto}
+.qrbox svg{width:220px;height:220px;display:block}
+.wrap.band{padding:28px max(4vw,16px)}
+.fees{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
+@media(max-width:600px){.fees{grid-template-columns:minmax(0,1fr)}}
+label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin:16px 0 4px;cursor:pointer}
+label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;accent-color:var(--rasp)}
+.gate{border:2px solid var(--rasp)}
+.gate h2{color:var(--rasp)}
+.gl{padding-left:20px;margin:10px 0}
+.gl li{margin:8px 0}
+</style>
+<style>
+.doc{max-width:720px}
+.doc h2{margin:34px 0 10px}
+.doc h3{margin:22px 0 6px;font-size:18px}
+.doc p,.doc li{max-width:68ch}
+.doc ul{padding-left:20px}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.toc a{flex:none}
+table.fees{width:100%;border-collapse:collapse;margin:8px 0}
+table.fees td{padding:8px 0;border-bottom:1px solid var(--line)}
+table.fees td:last-child{text-align:right;font-weight:600;white-space:nowrap}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <h1>Conditions</h1>
+  <p>Ezio Pâtisserie · Commandes en ligne</p>
+  <nav class="toc" aria-label="Sections">
+    <a class="btn ghost small" style="color:#fff;border-color:rgba(255,255,255,.5);min-height:38px" href="#cgv">Conditions de vente</a>
+    <a class="btn ghost small" style="color:#fff;border-color:rgba(255,255,255,.5);min-height:38px" href="#confidentialite">Confidentialité</a>
+    <a class="btn ghost small" style="color:#fff;border-color:rgba(255,255,255,.5);min-height:38px" href="#mentions">Mentions légales</a>
+  </nav>
+</div></header>
+
+<main class="wrap band doc">
+  <p class="note">Dernière mise à jour : 1<sup>er</sup> décembre 2026.</p>
+
+  <section id="cgv">
+    <h2>Conditions générales de vente</h2>
+
+    <h3>1. Commandes</h3>
+    <p>Les commandes passées sur ce site sont des <b>demandes</b>. Elles ne deviennent définitives qu'après validation par Ezio Pâtisserie, qui confirme la date, le prix final et, le cas échéant, les frais. Le client est informé de la validation sur sa page de suivi et par e-mail.</p>
+    <p>Si la date demandée n'est pas possible, une autre date peut être proposée. Le client est libre de l'accepter ou de la refuser ; en cas de refus, la commande est annulée sans frais.</p>
+
+    <h3>2. Prix</h3>
+    <p>Les prix affichés sur la carte sont indiqués en euros, toutes taxes comprises (TVA incluse), et <b>à titre indicatif</b>. Le prix final dépend notamment du nombre de personnes et de la qualité choisie (maison ou entreprise). Il est communiqué au client lors de la validation.</p>
+
+    <h3>3. Frais supplémentaires</h3>
+    <p>Selon la commande, des frais peuvent s'ajouter au prix des pâtisseries :</p>
+    <ul>
+      <li><b>Frais de livraison</b>, qui varient en fonction de l'adresse ;</li>
+      <li><b>Frais de matériel</b> (présentoir, plateau, support…) ;</li>
+      <li><b>Frais de personnalisation</b> (message, décor, thème…) ;</li>
+      <li><b>Frais d'emballage spécial</b>.</li>
+    </ul>
+    <p>Ces frais sont fixés par Ezio Pâtisserie et indiqués au client avant validation, sur sa page de suivi et dans l'e-mail de confirmation.</p>
+
+    <h3>4. Retrait et livraison</h3>
+    <p>La commande est remise en boutique ou livrée à l'adresse indiquée, à la date confirmée. Le client présente son <b>QR code de commande</b> lors de la remise. En cas de livraison, le client s'assure que quelqu'un est présent pour réceptionner la commande.</p>
+    <p>Une commande non retirée à la date prévue reste due.</p>
+
+    <h3>5. Paiement</h3>
+    <p>Le paiement s'effectue au choix :</p>
+    <ul>
+      <li>sur place, au retrait en boutique ;</li>
+      <li>à la livraison ;</li>
+      <li>par virement bancaire, avant la date de retrait ou de livraison.</li>
+    </ul>
+
+    <h3>6. Annulation</h3>
+    <p>Le client peut annuler sa commande en contactant la pâtisserie. Des frais d'annulation s'appliquent selon le moment de l'annulation, calculés sur le prix final de la commande :</p>
+    <table class="fees">
+      <tr><td>Plus de 5 jours avant la date prévue</td><td>Gratuit</td></tr>
+      <tr><td>Entre 5 jours et 48 heures avant</td><td>50 % du prix</td></tr>
+      <tr><td>Moins de 48 heures avant, ou commande non retirée</td><td>100 % du prix</td></tr>
+    </table>
+    <p>Les frais de matériel, de personnalisation et d'emballage spécial déjà engagés peuvent être facturés en totalité dès que la préparation a commencé.</p>
+
+    <h3>7. Droit de rétractation</h3>
+    <p>Conformément à l'article L221-28 du Code de la consommation, le droit de rétractation ne s'applique pas aux denrées périssables ni aux produits confectionnés selon les demandes du client.</p>
+
+    <h3>8. Allergènes et conservation</h3>
+    <p>Nos pâtisseries peuvent contenir des allergènes (gluten, œufs, lait, fruits à coque, arachides, soja…). La liste des allergènes de chaque produit est disponible sur simple demande. Le client signale toute allergie dans le champ « Précisions » de sa commande.</p>
+    <p>Les pâtisseries se conservent au réfrigérateur et se consomment dans les délais indiqués lors de la remise. Ezio Pâtisserie n'est pas responsable d'une mauvaise conservation après remise.</p>
+
+    <h3>9. Réclamations</h3>
+    <p>Toute réclamation doit être faite le jour de la remise, en contactant directement la pâtisserie. En cas de litige, le client peut recourir gratuitement à un médiateur de la consommation.</p>
+  </section>
+
+  <section id="confidentialite">
+    <h2>Politique de confidentialité</h2>
+
+    <h3>Qui est responsable de vos données ?</h3>
+    <p>Ezio Pâtisserie (Ezio Guitelle-Durolin), 8 allée de la Tannerie, 45260 Sennely.</p>
+
+    <h3>Quelles données sont collectées ?</h3>
+    <p>Lors d'une commande : nom et prénom, numéro de téléphone, adresse e-mail, adresse de livraison si vous choisissez la livraison, le contenu de votre commande et les précisions que vous indiquez (message, allergies…).</p>
+
+    <h3>Pourquoi ?</h3>
+    <p>Uniquement pour traiter votre commande : la confirmer, vous contacter, la préparer, la livrer et la facturer. Vos données ne sont <b>jamais vendues</b> ni utilisées pour de la publicité. La base légale est l'exécution de votre commande.</p>
+
+    <h3>Qui y a accès ?</h3>
+    <p>Seulement Ezio Pâtisserie. Les données sont stockées de façon sécurisée chez notre prestataire technique Supabase, sur des serveurs situés à Paris (Union européenne).</p>
+
+    <h3>Combien de temps ?</h3>
+    <p>Les données de commande sont conservées 3 ans après votre dernière commande, puis supprimées, sauf les éléments que la loi oblige à garder plus longtemps pour la comptabilité (10 ans pour les factures).</p>
+
+    <h3>Vos droits</h3>
+    <p>Vous pouvez à tout moment demander à consulter, corriger ou supprimer vos données, ou vous opposer à leur utilisation, en contactant la pâtisserie (adresse ci-dessus ou par téléphone). Si vous estimez que vos droits ne sont pas respectés, vous pouvez saisir la CNIL (cnil.fr).</p>
+
+    <h3>Cookies</h3>
+    <p>Ce site n'utilise ni cookies publicitaires ni outils de mesure d'audience. Il garde seulement, sur votre appareil, le lien de vos commandes pour que vous les retrouviez facilement.</p>
+  </section>
+
+  <section id="mentions">
+    <h2>Mentions légales</h2>
+    <p><b>Éditeur du site :</b> Ezio Pâtisserie – Ezio Guitelle-Durolin, 8 allée de la Tannerie, 45260 Sennely.</p>
+    <p><b>Hébergement du site :</b> GitHub Inc. (GitHub Pages), 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p>
+    <p><b>Hébergement des données :</b> Supabase Inc., serveurs situés à Paris (Union européenne).</p>
+  </section>
+
+  <p class="note" style="margin-top:36px">Pour revenir à votre commande, fermez simplement cet onglet.</p>
+</main>
+</body>
+</html>
