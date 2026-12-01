@@ -347,7 +347,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     const sel = allOpts.filter(o => cart[o.key]);
     const total = sel.reduce((s, o) => s + o.price * cart[o.key], 0);
     const n = sel.reduce((s, o) => s + cart[o.key], 0);
-    $("bar").classList.toggle("hidden", !n || !$("done").classList.contains("hidden"));
+    cartCount = n; showBar();
     $("count").textContent = n + (n > 1 ? " articles" : " article");
     $("bartot").textContent = eur(total);
     $("lines").innerHTML = sel.map(o => `<li><span>${cart[o.key]} × ${esc(o.name)}${o.persons ? " (" + esc(o.persons) + " pers.)" : ""}</span><span class="price">${eur(o.price * cart[o.key])}</span></li>`).join("")
@@ -436,9 +436,20 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     render();
   });
 
+  // Barre « Continuer » : visible tant que le formulaire n'est pas à l'écran
+  let cartCount = 0, formInView = false;
+  function showBar() {
+    const formOpen = !$("formzone").classList.contains("hidden");
+    $("bar").classList.toggle("hidden", !cartCount || !$("done").classList.contains("hidden") || (formOpen && formInView));
+  }
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(es => { formInView = es[0].isIntersecting; showBar(); }).observe($("formzone"));
+  }
   $("go").addEventListener("click", () => {
     $("formzone").classList.remove("hidden");
-    $("formzone").scrollIntoView({behavior: "smooth"});
+    formInView = true; showBar();
+    $("formzone").scrollIntoView({behavior: "smooth", block: "start"});
+    setTimeout(() => { if (!$("mode").querySelector('[aria-checked="true"]')) $("mode").querySelector("button").focus({preventScroll: true}); }, 600);
   });
 
   function setDateMin() {
