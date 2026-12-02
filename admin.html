@@ -150,6 +150,13 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .rcpt-tools{background:var(--card);border-radius:14px;padding:12px;margin-top:10px}
 .rcpt-tools label{margin-top:0}
 @media print{body>*:not(.rcpt-bg){display:none!important}.rcpt-bg{position:static;background:none;padding:0}.rcpt-tools{display:none!important}#rcpt{border-radius:0}}
+.pcmodal{position:fixed;inset:0;background:rgba(20,10,8,.6);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:16px}
+.pcbox{background:var(--card);color:var(--ink);border-radius:22px;padding:18px;width:min(520px,100%);margin:auto 0}
+.pcprev{margin-top:14px;border-radius:16px;overflow:hidden;background:var(--line)}
+.pcprev img{display:block;width:100%;height:auto;aspect-ratio:1080/1350}
+.pcstyles{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pcstyles button{min-height:38px;padding:0 14px;font-size:14px;background:transparent;color:var(--ink);border:2px solid var(--line)}
+.pcstyles button[aria-checked=true]{background:var(--rasp);color:#fff;border-color:var(--rasp)}
 </style>
 </head>
 <body>
@@ -272,7 +279,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
         <p class="note" style="margin:6px 0 0">Le client le tape en commandant. La réduction s'applique sur le prix des gâteaux (pas sur la livraison ni les frais).</p>
         <form id="prf" novalidate>
           <div class="row">
-            <div><label for="prc">Code *</label><input id="prc" maxlength="30" autocomplete="off" autocapitalize="characters" placeholder="Ex. : NOEL10" style="text-transform:uppercase"></div>
+            <div><label for="prc">Code *</label><div style="display:flex;gap:6px"><input id="prc" maxlength="30" autocomplete="off" autocapitalize="characters" placeholder="Ex. : NOEL10" style="text-transform:uppercase"><button type="button" class="ghost" id="prgen" title="Générer un code" style="padding:0 14px;flex:none">🎲 Générer</button></div></div>
             <div><label for="prk">Type de réduction</label><select id="prk"><option value="pct">En pourcentage (%)</option><option value="eur">En euros (€)</option></select></div>
           </div>
           <div class="row">
@@ -285,6 +292,26 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
         </form>
       </div>
       <div id="prlist" class="card" style="margin-top:16px"></div>
+    </div>
+    <div id="pcmodal" class="pcmodal hidden" role="dialog" aria-modal="true" aria-labelledby="pctitle">
+      <div class="pcbox">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="pctitle" style="font-size:22px">Carte du code</h2><button type="button" class="round" id="pcclose" aria-label="Fermer">×</button></div>
+        <label for="pcmsg">Message sur la carte</label>
+        <input id="pcmsg" maxlength="60" placeholder="Ex. : Merci pour votre fidélité, Anthony !">
+        <div class="pcstyles" role="radiogroup" aria-label="Couleur de la carte">
+          <button type="button" data-pcs="framboise" aria-checked="true">Framboise</button>
+          <button type="button" data-pcs="chocolat" aria-checked="false">Chocolat</button>
+          <button type="button" data-pcs="pistache" aria-checked="false">Pistache</button>
+          <button type="button" data-pcs="noel" aria-checked="false">Noël</button>
+        </div>
+        <div class="pcprev"><img id="pcimg" alt="Aperçu de la carte de réduction"></div>
+        <p class="note" style="text-align:center;margin:6px 0 0">Astuce : appui long sur l'image puis « Enregistrer dans Photos ».</p>
+        <div class="actions" style="justify-content:center">
+          <button type="button" id="pcshare">📤 Partager la carte</button>
+          <a class="btn ghost" id="pcdl" download="carte-reduction.png" href="#">⬇️ Télécharger</a>
+        </div>
+        <p class="note" id="pcnote" style="text-align:center"></p>
+      </div>
     </div>
 
     <div id="set" class="hidden card" style="margin-top:16px">
@@ -326,6 +353,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
   </section>
 </main>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -931,12 +959,13 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
       return `<div class="prod" data-id="${esc(p.id)}">
         <div><h3 style="letter-spacing:.04em">${esc(p.code)} <span class="pill ${st === "Actif" ? "validee" : "annulee"}">${st}</span></h3>
           <div class="note"><b>−${esc(promoTxt({promo_kind: p.kind, promo_value: p.value}))}</b> · utilisé ${p.uses} fois${p.max_uses ? " sur " + p.max_uses : ""}${p.expires ? " · jusqu'au " + esc(frDate(p.expires)) : ""}</div></div>
-        <div class="actions" style="margin:0"><button class="small ghost" data-pr="toggle">${p.active ? "Désactiver" : "Réactiver"}</button><button class="small ghost" data-pr="del">Supprimer</button></div>
+        <div class="actions" style="margin:0"><button class="small" data-pr="card">🎴 Carte</button><button class="small ghost" data-pr="toggle">${p.active ? "Désactiver" : "Réactiver"}</button><button class="small ghost" data-pr="del">Supprimer</button></div>
       </div>`; }).join("") : '<div class="empty">Aucun code pour l\'instant. Crée ton premier code ci-dessus.</div>';
   }
   $("prlist").addEventListener("click", async e => {
     const b = e.target.closest("button[data-pr]"); if (!b) return;
     const p = promos.find(x => x.id === b.closest(".prod").dataset.id); if (!p) return;
+    if (b.dataset.pr === "card") return openCard(p);
     if (b.dataset.pr === "del" && !b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Sûr ?"; return; }
     b.disabled = true;
     const { error } = b.dataset.pr === "del"
@@ -957,7 +986,120 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     const { error } = await db.from("promo_codes").insert({code, kind, value, expires: $("pre").value || null, max_uses: mx});
     if (error) return showErr("prerr", /duplicate|unique/i.test(error.message) ? "Ce code existe déjà." : errMsg(error));
     $("prc").value = ""; $("prv").value = ""; $("pre").value = ""; $("prm").value = "";
-    loadPromos();
+    await loadPromos();
+    const np = promos.find(x => x.code === code); if (np) openCard(np);
+  });
+
+  // ---------- Générateur de code + carte ----------
+  $("prgen").addEventListener("click", () => {
+    const al = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = new Uint32Array(5); crypto.getRandomValues(r);
+    const v = String($("prv").value || "").replace(",", ".");
+    const suffix = v && Number(v) > 0 ? String(Math.round(Number(v))) : "";
+    $("prc").value = "EZIO-" + Array.from(r, x => al[x % al.length]).join("") + suffix;
+    showErr("prerr", "");
+  });
+
+  const PCS = {
+    framboise: {bg: "#b0204f", bg2: "#7d1236", card: "#fff8f3", ink: "#2b1a14", acc: "#b0204f", soft: "#8a6f66", dot: "rgba(255,255,255,.10)"},
+    chocolat:  {bg: "#3b2219", bg2: "#22130d", card: "#fbf3e8", ink: "#2b1a14", acc: "#8a4b2a", soft: "#8a6f66", dot: "rgba(255,255,255,.07)"},
+    pistache:  {bg: "#8fa75a", bg2: "#5f7536", card: "#fbfbf3", ink: "#26301a", acc: "#4f6a24", soft: "#6c745e", dot: "rgba(255,255,255,.12)"},
+    noel:      {bg: "#1f5a3c", bg2: "#123b27", card: "#fffaf2", ink: "#1e2a22", acc: "#b3202f", soft: "#6e7a70", dot: "rgba(255,255,255,.10)"}
+  };
+  let pcCur = null, pcStyle = "framboise", pcBlob = null, pcUrl = "";
+  function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function fitText(c, t, max, size, font) { let s = size; do { c.font = font.replace("{s}", s); s -= 2; } while (c.measureText(t).width > max && s > 10); }
+  async function drawCard(p) {
+    const S = PCS[pcStyle], W = 1080, H = 1350;
+    try { await Promise.all([document.fonts.load('600 160px Fraunces'), document.fonts.load('600 40px Inter'), document.fonts.load('400 40px Inter')]); } catch (e) {}
+    const cvs = document.createElement("canvas"); cvs.width = W; cvs.height = H;
+    const c = cvs.getContext("2d");
+    const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, S.bg); g.addColorStop(1, S.bg2);
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    // décor : pois et confettis doux
+    c.fillStyle = S.dot;
+    for (let i = 0; i < 26; i++) { const x = (i * 197) % W, y = (i * 331) % H, r = 10 + (i * 37) % 46; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); }
+    if (pcStyle === "noel") {
+      c.fillStyle = "rgba(255,255,255,.8)";
+      for (let i = 0; i < 60; i++) { const x = (i * 149) % W, y = (i * 89) % 260; if (Math.abs(x - W / 2) < 260 && y > 50 && y < 175) continue; c.beginPath(); c.arc(x, y + 10, 2 + (i % 3), 0, Math.PI * 2); c.fill(); }
+    }
+    // en-tête
+    c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+    c.font = "600 54px Fraunces, Georgia, serif"; c.fillText("Ezio Pâtisserie", W / 2, 120);
+    c.font = "400 28px Inter, system-ui, sans-serif"; c.globalAlpha = .85; c.fillText("Sennely", W / 2, 164); c.globalAlpha = 1;
+    // carte
+    const cx0 = 80, cy0 = 210, cw = W - 160, ch = 1010;
+    c.save(); c.shadowColor = "rgba(0,0,0,.25)"; c.shadowBlur = 40; c.shadowOffsetY = 16;
+    c.fillStyle = S.card; rr(c, cx0, cy0, cw, ch, 44); c.fill(); c.restore();
+    // encoches façon ticket
+    c.fillStyle = S.bg; [cy0 + 520].forEach(y => { c.beginPath(); c.arc(cx0, y, 30, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(cx0 + cw, y, 30, 0, Math.PI * 2); c.fill(); });
+    c.strokeStyle = S.soft; c.globalAlpha = .45; c.setLineDash([14, 12]); c.lineWidth = 3;
+    c.beginPath(); c.moveTo(cx0 + 50, cy0 + 520); c.lineTo(cx0 + cw - 50, cy0 + 520); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+    // haut de carte
+    c.fillStyle = S.acc; c.font = "600 30px Inter, system-ui, sans-serif";
+    c.fillText(pcStyle === "noel" ? "🎄 Cadeau de Noël" : "Un cadeau pour vous", W / 2, cy0 + 90);
+    const big = "−" + (p.kind === "pct" ? Number(p.value).toLocaleString("fr-FR") + " %" : Number(p.value).toLocaleString("fr-FR", {minimumFractionDigits: Number(p.value) % 1 ? 2 : 0}) + " €");
+    c.fillStyle = S.ink; fitText(c, big, cw - 120, 210, "600 {s}px Fraunces, Georgia, serif"); c.fillText(big, W / 2, cy0 + 300);
+    c.fillStyle = S.soft; c.font = "400 34px Inter, system-ui, sans-serif"; c.fillText("sur vos pâtisseries", W / 2, cy0 + 356);
+    const msg = $("pcmsg").value.trim();
+    if (msg) { c.fillStyle = S.ink; fitText(c, msg, cw - 120, 38, "600 {s}px Inter, system-ui, sans-serif"); c.fillText(msg, W / 2, cy0 + 440); }
+    // bas de carte : code + QR
+    const qx = cx0 + cw - 70 - 250, qy = cy0 + 580;
+    c.textAlign = "left";
+    c.fillStyle = S.soft; c.font = "600 26px Inter, system-ui, sans-serif"; c.fillText("VOTRE CODE", cx0 + 70, cy0 + 620);
+    c.strokeStyle = S.acc; c.lineWidth = 4; c.setLineDash([12, 10]); rr(c, cx0 + 66, cy0 + 645, qx - cx0 - 110, 110, 20); c.stroke(); c.setLineDash([]);
+    c.fillStyle = S.acc; fitText(c, p.code, qx - cx0 - 150, 64, "700 {s}px Inter, system-ui, sans-serif");
+    c.textAlign = "center"; c.fillText(p.code, cx0 + 66 + (qx - cx0 - 110) / 2, cy0 + 722); c.textAlign = "left";
+    c.fillStyle = S.ink; c.font = "400 28px Inter, system-ui, sans-serif";
+    const lines = [];
+    lines.push(p.expires ? "Valable jusqu'au " + new Date(p.expires + "T12:00:00").toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"}) : "Sans date limite");
+    if (p.max_uses) lines.push(p.max_uses === 1 ? "Utilisable une seule fois" : "Utilisable " + p.max_uses + " fois");
+    lines.push("Hors livraison et frais");
+    lines.forEach((t, i) => c.fillText(t, cx0 + 70, cy0 + 820 + i * 42));
+    // QR
+    try {
+      const q = qrcode(0, "M"); q.addData(base + "?c=" + encodeURIComponent(code) + "&promo=" + encodeURIComponent(p.code)); q.make();
+      const n = q.getModuleCount(), size = 250, cell = size / n;
+      c.fillStyle = "#fff"; rr(c, qx - 14, qy - 14, size + 28, size + 28, 18); c.fill();
+      c.fillStyle = "#1a1210";
+      for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) c.fillRect(Math.floor(qx + k * cell), Math.floor(qy + r * cell), Math.ceil(cell), Math.ceil(cell));
+      c.fillStyle = S.soft; c.textAlign = "center"; c.font = "600 24px Inter, system-ui, sans-serif"; c.fillText("Scannez pour commander", qx + size / 2, qy + size + 52);
+    } catch (e) {}
+    // pied
+    c.textAlign = "center"; c.fillStyle = "#fff"; c.font = "600 30px Inter, system-ui, sans-serif";
+    const ig = ($("sig") && $("sig").value.match(/instagram\.com\/([^/?#]+)/) || [])[1];
+    c.fillText(ig ? "@" + ig : "Ezio Pâtisserie", W / 2, H - 62);
+    return cvs;
+  }
+  async function renderCard() {
+    if (!pcCur) return;
+    const cvs = await drawCard(pcCur);
+    pcBlob = await new Promise(r => cvs.toBlob(r, "image/png"));
+    if (pcUrl) URL.revokeObjectURL(pcUrl);
+    pcUrl = URL.createObjectURL(pcBlob);
+    $("pcimg").src = pcUrl; $("pcdl").href = pcUrl; $("pcdl").download = "carte-" + pcCur.code + ".png";
+  }
+  function openCard(p) {
+    pcCur = p; $("pcnote").textContent = ""; $("pcmodal").classList.remove("hidden"); document.body.style.overflow = "hidden";
+    if (!code) $("pcnote").textContent = "Ouvre l'onglet Réglages une fois pour que le QR code contienne ton lien client.";
+    renderCard();
+  }
+  function closeCard() { $("pcmodal").classList.add("hidden"); document.body.style.overflow = ""; pcCur = null; }
+  $("pcclose").addEventListener("click", closeCard);
+  $("pcmodal").addEventListener("click", e => { if (e.target === $("pcmodal")) closeCard(); });
+  let pcT = 0; $("pcmsg").addEventListener("input", () => { clearTimeout(pcT); pcT = setTimeout(renderCard, 250); });
+  document.querySelector(".pcstyles").addEventListener("click", e => {
+    const b = e.target.closest("[data-pcs]"); if (!b) return;
+    pcStyle = b.dataset.pcs; document.querySelectorAll(".pcstyles [data-pcs]").forEach(x => x.setAttribute("aria-checked", x === b)); renderCard();
+  });
+  $("pcshare").addEventListener("click", async () => {
+    if (!pcBlob || !pcCur) return;
+    const file = new File([pcBlob], "carte-" + pcCur.code + ".png", {type: "image/png"});
+    const text = "Un code de réduction chez Ezio Pâtisserie : " + pcCur.code + "\nPour commander : " + base + "?c=" + encodeURIComponent(code) + "&promo=" + encodeURIComponent(pcCur.code);
+    try {
+      if (navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file], text});
+      else if (navigator.share) await navigator.share({text});
+      else { $("pcnote").textContent = "Le partage n'est pas disponible ici : utilise « Télécharger » ou l'appui long sur l'image."; }
+    } catch (e) { if (e && e.name !== "AbortError") $("pcnote").textContent = "Partage impossible : utilise « Télécharger » ou l'appui long sur l'image."; }
   });
 
   // ---------- Réglages ----------

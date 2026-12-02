@@ -460,6 +460,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     new IntersectionObserver(es => { formInView = es[0].isIntersecting; showBar(); }).observe($("formzone"));
   }
   $("go").addEventListener("click", () => {
+    if (pendingPromo && !promo && $("promo").value.trim().toUpperCase() === pendingPromo) { pendingPromo = ""; setTimeout(() => $("promogo").click(), 50); }
     $("formzone").classList.remove("hidden");
     formInView = true; showBar();
     $("formzone").scrollIntoView({behavior: "smooth", block: "start"});
@@ -531,6 +532,12 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     return c.trim();
   }
   const accessCode = getCode();
+  let pendingPromo = "";
+  try {
+    pendingPromo = (new URLSearchParams(location.search).get("promo") || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 30);
+    if (pendingPromo) sessionStorage.setItem("promo_lien", pendingPromo); else pendingPromo = sessionStorage.getItem("promo_lien") || "";
+  } catch (e) {}
+  if (pendingPromo) { $("promo").value = pendingPromo; }
 
   function locked() {
     try { localStorage.removeItem("code_acces"); } catch (e) {}
