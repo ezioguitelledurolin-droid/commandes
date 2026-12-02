@@ -230,6 +230,7 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
             <div><label for="ps">Ordre d'affichage</label><input id="ps" type="number" value="0"></div>
             <div><label for="pa">Visible sur le site</label><select id="pa"><option value="1">Oui</option><option value="0">Non (masqué)</option></select></div>
           </div>
+          <label class="check" style="font-weight:600"><input type="checkbox" id="poos"> <span>🚫 Rupture de stock<br><span class="note" style="font-weight:400">Le produit reste affiché sur la carte, mais grisé, et les clients ne peuvent pas le commander.</span></span></label>
           <label for="pav">📅 Précommande : disponible à partir du (facultatif)</label>
           <div style="display:flex;gap:8px"><input id="pav" type="date"><button type="button" class="ghost" id="pavclear">Effacer</button></div>
           <p class="note" style="margin:6px 0 0">Laisse vide si le produit est déjà disponible. Sinon, le site affiche « Précommande · disponible à partir du … » et le client ne peut pas choisir une date plus tôt. Le badge disparaît tout seul à cette date.</p>
@@ -753,13 +754,13 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     const today = isoLocal(new Date());
     $("plist").innerHTML = products.length ? products.map(p => `
       <div class="prod" data-id="${esc(p.id)}">
-        <div>${p.photo_url ? `<img class="pthumb" src="${esc(p.photo_url)}" alt="" loading="lazy">` : ""}<h3>${esc(p.name)} ${p.active ? "" : '<span class="pill annulee">Masqué</span>'}</h3>
+        <div>${p.photo_url ? `<img class="pthumb" src="${esc(p.photo_url)}" alt="" loading="lazy">` : ""}<h3>${esc(p.name)} ${p.active ? "" : '<span class="pill annulee">Masqué</span>'} ${p.out_of_stock ? '<span class="pill annulee">🚫 Rupture</span>' : ""}</h3>
           ${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
           ${p.available_from && p.available_from > today ? `<div style="margin:4px 0"><span class="pill en_attente">📅 Précommande · dispo le ${esc(frDate(p.available_from))}</span></div>` : ""}
           ${Array.isArray(p.sizes) && p.sizes.length
             ? `<div class="note">${p.sizes.map(z => `<b>${esc(z.persons)} pers.</b> : ${z.price === null ? "—" : eur(z.price)} / ${z.price_ent === null ? "—" : eur(z.price_ent)}`).join("<br>")}<br><span>(maison / entreprise)</span></div>`
             : `<div class="note">Maison : <b>${p.price === null ? "—" : eur(p.price)}</b> · Entreprise : <b>${p.price_ent === null ? "—" : eur(p.price_ent)}</b> <span>/ ${esc(p.unit)}</span></div>`}</div>
-        <div class="actions" style="margin:0"><button class="small ghost" data-e="edit">Modifier</button><button class="small ghost" data-e="del">Supprimer</button></div>
+        <div class="actions" style="margin:0"><button class="small ${p.out_of_stock ? "" : "ghost"}" data-e="stock">${p.out_of_stock ? "✓ Remettre en stock" : "🚫 Rupture de stock"}</button><button class="small ghost" data-e="edit">Modifier</button><button class="small ghost" data-e="del">Supprimer</button></div>
       </div>`).join("") : '<div class="empty">Aucun produit. Ajoute ta première pâtisserie ci-dessus.</div>';
   }
   function szRow(z = {}) {
@@ -816,7 +817,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
   function phPath(u) { const m = /\/object\/public\/photos\/(.+)$/.exec(u || ""); return m ? decodeURIComponent(m[1]) : null; }
 
   function resetPF() {
-    $("pid").value = ""; $("pn").value = ""; $("pd").value = ""; $("pp").value = ""; $("pe").value = ""; $("pu").value = "pièce"; $("ps").value = "0"; $("pa").value = "1"; $("pav").value = "";
+    $("pid").value = ""; $("pn").value = ""; $("pd").value = ""; $("pp").value = ""; $("pe").value = ""; $("pu").value = "pièce"; $("ps").value = "0"; $("pa").value = "1"; $("pav").value = ""; $("poos").checked = false;
     phFile = null; phUrl = null; showPh();
     setPMode("sizes"); setSizes([{persons: 4}, {persons: 6}, {persons: 8}]);
     $("pftitle").textContent = "Ajouter un produit"; $("pcancel").classList.add("hidden"); showErr("perr", "");
@@ -826,9 +827,15 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
   $("plist").addEventListener("click", async e => {
     const b = e.target.closest("button[data-e]"); if (!b) return;
     const p = products.find(x => x.id === b.closest(".prod").dataset.id); if (!p) return;
+    if (b.dataset.e === "stock") {
+      b.disabled = true;
+      const { error } = await db.from("products").update({out_of_stock: !p.out_of_stock}).eq("id", p.id);
+      if (error) { b.disabled = false; return showErr("perr", errMsg(error)); }
+      return loadProducts();
+    }
     if (b.dataset.e === "edit") {
       $("pid").value = p.id; $("pn").value = p.name; $("pd").value = p.description; $("pp").value = p.price ?? ""; $("pe").value = p.price_ent ?? "";
-      $("pu").value = p.unit; $("ps").value = p.sort; $("pa").value = p.active ? "1" : "0"; $("pav").value = p.available_from || "";
+      $("pu").value = p.unit; $("ps").value = p.sort; $("pa").value = p.active ? "1" : "0"; $("pav").value = p.available_from || ""; $("poos").checked = !!p.out_of_stock;
       phFile = null; phUrl = p.photo_url || null; showPh();
       const sz = Array.isArray(p.sizes) ? p.sizes : [];
       setPMode(sz.length ? "sizes" : "simple"); setSizes(sz.length ? [...sz].sort((x, y) => x.persons - y.persons) : [{persons: 4}, {persons: 6}, {persons: 8}]);
@@ -848,7 +855,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     const num = v => { v = String(v).trim().replace(",", "."); return v === "" ? null : Number(v); };
     const row = {name: $("pn").value.trim(), description: $("pd").value.trim(), price: num($("pp").value), price_ent: num($("pe").value),
       unit: $("pu").value.trim() || "pièce", sort: parseInt($("ps").value) || 0, active: $("pa").value === "1", sizes: [],
-      available_from: $("pav").value || null};
+      available_from: $("pav").value || null, out_of_stock: $("poos").checked};
     if (!row.name) return showErr("perr", "Le nom est obligatoire.");
     if ($("pmode").value === "sizes") {
       const seen = new Set();

@@ -122,6 +122,9 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .prod2 .d{color:var(--soft);font-size:14px;margin-top:2px}
 .pphoto{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin:0 0 12px;background:var(--line)}
 @media(min-width:601px){.pphoto{aspect-ratio:16/9}}
+.oos{display:inline-block;margin-top:8px;background:var(--line);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:700}
+.prod2.out .pphoto{filter:grayscale(1);opacity:.6}
+.prod2.out h3,.prod2.out .price{color:var(--soft)}
 .avail{display:inline-block;margin-top:8px;background:var(--warn);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600}
 .opts{margin-top:8px;display:grid;gap:6px}
 .opt{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 14px}
@@ -331,17 +334,18 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
       $("prods").innerHTML = '<div class="empty">' + (allProducts.length ? "Rien dans cette qualité pour l'instant." : "La carte arrive très bientôt !") + '</div>'; return;
     }
     $("prods").innerHTML = products.map(p => `
-      <div class="prod2">
+      <div class="prod2${p.out_of_stock ? " out" : ""}">
         ${/^https:\/\//.test(p.photo_url || "") ? `<img class="pphoto" src="${esc(p.photo_url)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ""}
         <h3>${esc(p.name)}</h3>${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
-        ${p.available_from ? `<div class="avail">📅 Précommande · disponible à partir du ${esc(frDate(p.available_from))}</div>` : ""}
+        ${p.out_of_stock ? `<div class="oos">Rupture de stock</div>` : ""}
+        ${p.available_from && !p.out_of_stock ? `<div class="avail">📅 Précommande · disponible à partir du ${esc(frDate(p.available_from))}</div>` : ""}
         <div class="opts">${p.opts.map(o => `
           <div class="opt">
             <div>${o.persons ? `<b>${esc(o.persons)} pers.</b> · ` : ""}<span class="price">${eur(o.price)}</span>${o.persons ? "" : ` <span class="muted">/ ${esc(p.unit)}</span>`}</div>
             <div class="qty">
               <button type="button" class="round" data-m="${esc(o.key)}" aria-label="Retirer ${esc(p.name)}${o.persons ? " " + esc(o.persons) + " personnes" : ""}" ${cart[o.key] ? "" : "disabled"}>−</button>
               <b>${cart[o.key] || 0}</b>
-              <button type="button" class="round" data-p="${esc(o.key)}" aria-label="Ajouter ${esc(p.name)}${o.persons ? " " + esc(o.persons) + " personnes" : ""}">+</button>
+              <button type="button" class="round" data-p="${esc(o.key)}" aria-label="Ajouter ${esc(p.name)}${o.persons ? " " + esc(o.persons) + " personnes" : ""}" ${p.out_of_stock ? "disabled" : ""}>+</button>
             </div>
           </div>`).join("")}
         </div>
@@ -434,7 +438,8 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
 
   $("prods").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.p) cart[b.dataset.p] = Math.min(200, (cart[b.dataset.p] || 0) + 1);
+    if (b.dataset.p && (products.find(p => p.id === b.dataset.p.split("|")[0]) || {}).out_of_stock) return;
+    if (b.dataset.p) cart[b.dataset.p] =Math.min(200, (cart[b.dataset.p] || 0) + 1);
     if (b.dataset.m) { cart[b.dataset.m] = Math.max(0, (cart[b.dataset.m] || 0) - 1); if (!cart[b.dataset.m]) delete cart[b.dataset.m]; }
     render();
   });
