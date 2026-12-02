@@ -147,6 +147,9 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
 .logo .lw{display:block;font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:500;font-size:clamp(56px,15vw,84px);line-height:1;margin-top:4px;letter-spacing:1px}
 .logo .lp{display:flex;align-items:center;gap:10px;margin-top:8px;font-family:Jost,Inter,sans-serif;font-weight:400;font-size:13px;letter-spacing:6px;text-transform:uppercase}
 .logo .lp i{flex:1;max-width:120px;height:1px;background:currentColor;opacity:.6}
+.vcard{position:relative;border:2px solid var(--rasp);border-radius:18px;padding:22px 16px 16px;margin:22px 0 18px;background:var(--card)}
+.newb{position:absolute;top:-13px;left:16px;background:var(--rasp);color:var(--rasp-ink);font-weight:700;font-size:13px;letter-spacing:.14em;padding:3px 14px;border-radius:999px}
+.vtags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .logo.sm .arch{width:32px;height:16px}.logo.sm .lw{font-size:40px}.logo.sm .lp{font-size:11px;letter-spacing:5px;margin-top:6px}
 </style>
 </head>
@@ -192,6 +195,18 @@ label.check input{width:22px;height:22px;min-height:0;flex:none;margin-top:2px;a
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <h2>La carte <span class="pill" id="qlabel"></span></h2>
       <button type="button" class="small ghost" id="chq">Changer de qualité</button>
+    </div>
+    <div class="vcard" id="vcard">
+      <span class="newb">NEW</span>
+      <div class="vtags"><span class="pill">TikTok</span><span class="pill">Instagram</span><span class="pill">Sur devis</span></div>
+      <h3>Une recette vue sur TikTok ou Instagram, mais compliquée à faire ?</h3>
+      <p class="note" style="margin:6px 0 0">Envoyez votre demande en collant le lien de la vidéo ci-dessous : on vous la prépare. Le prix vous sera confirmé par la pâtisserie.</p>
+      <label for="vurl">Lien de la vidéo *</label><input id="vurl" type="url" inputmode="url" maxlength="300" autocomplete="off" placeholder="https://www.tiktok.com/@…">
+      <label for="vpers">Nombre de personnes *</label><input id="vpers" type="number" min="1" max="500" inputmode="numeric" placeholder="6">
+      <label for="vnote">Précisions (facultatif)</label><textarea id="vnote" maxlength="300" placeholder="Moins sucré, sans fruits à coque…" style="min-height:70px"></textarea>
+      <div id="verr" class="err hidden" role="alert"></div>
+      <div id="vok" class="ok hidden" style="margin:12px 0 0" role="status"></div>
+      <div class="actions"><button type="button" id="vadd">Ajouter à ma commande</button><button type="button" class="ghost hidden" id="vdel">Retirer</button></div>
     </div>
     <p class="pricenote"><b>Choisissez la taille de chaque gâteau</b> (nombre de personnes) : le prix change selon la taille. Des frais peuvent s'ajouter, le prix final vous sera confirmé par la pâtisserie.</p>
     <p class="note">Prix TTC. Choisissez les quantités puis remplissez le formulaire plus bas.</p>
@@ -319,7 +334,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
 <script>
 {
   const $ = id => document.getElementById(id);
-  let allProducts = [], quality = "", products = [], allOpts = [], cart = {}, settings = {delai_min_jours: 2, commandes_ouvertes: true};
+  let video = null, allProducts = [], quality = "", products = [], allOpts = [], cart = {}, settings = {delai_min_jours: 2, commandes_ouvertes: true};
 
   // Commandes déjà passées sur cet appareil
   try {
@@ -337,9 +352,8 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
       $("bar").classList.add("hidden"); return;
     }
     if (!products.length) {
-      $("prods").innerHTML = '<div class="empty">' + (allProducts.length ? "Rien dans cette qualité pour l'instant." : "La carte arrive très bientôt !") + '</div>'; return;
-    }
-    $("prods").innerHTML = products.map(p => `
+      $("prods").innerHTML = '<div class="empty">' + (allProducts.length ? "Rien dans cette qualité pour l'instant." : "La carte arrive très bientôt !") + '</div>';
+    } else $("prods").innerHTML = products.map(p => `
       <div class="prod2${p.out_of_stock ? " out" : ""}">
         ${/^https:\/\//.test(p.photo_url || "") ? `<img class="pphoto" src="${esc(p.photo_url)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ""}
         <h3>${esc(p.name)}</h3>${p.description ? `<div class="d">${esc(p.description)}</div>` : ""}
@@ -358,12 +372,13 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
       </div>`).join("");
     const sel = allOpts.filter(o => cart[o.key]);
     const total = sel.reduce((s, o) => s + o.price * cart[o.key], 0);
-    const n = sel.reduce((s, o) => s + cart[o.key], 0);
+    const n = sel.reduce((s, o) => s + cart[o.key], 0) + (video ? 1 : 0);
     cartCount = n; showBar();
     setDateMin();
     $("count").textContent = n + (n > 1 ? " articles" : " article");
     $("bartot").textContent = eur(total);
-    $("lines").innerHTML = sel.map(o => `<li><span>${cart[o.key]} × ${esc(o.name)}${o.persons ? " (" + esc(o.persons) + " pers.)" : ""}</span><span class="price">${eur(o.price * cart[o.key])}</span></li>`).join("")
+    $("lines").innerHTML = ((video ? `<li><span>🎬 Recette vidéo (${esc(video.pers)} pers.)</span><span class="price">Sur devis</span></li>` : "")
+      + sel.map(o => `<li><span>${cart[o.key]} × ${esc(o.name)}${o.persons ? " (" + esc(o.persons) + " pers.)" : ""}</span><span class="price">${eur(o.price * cart[o.key])}</span></li>`).join(""))
       || '<li class="muted">Aucun article choisi.</li>';
     const off = promo ? promoOff({total, promo_kind: promo.kind, promo_value: promo.value}) : 0;
     $("promoline").classList.toggle("hidden", !promo);
@@ -372,6 +387,29 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     $("bartot").textContent = eur(total - off);
     if (!n) $("formzone").classList.add("hidden");
   }
+
+  // Demande de recette vue sur TikTok / Instagram
+  function vErr(t) { $("verr").textContent = t; $("verr").classList.toggle("hidden", !t); }
+  $("vadd").addEventListener("click", () => {
+    const url = $("vurl").value.trim(), pers = parseInt($("vpers").value, 10);
+    $("vok").classList.add("hidden");
+    if (!url) return vErr("Collez le lien de la vidéo.");
+    if (!/^https:\/\/([a-z0-9-]+\.)*(tiktok\.com|instagram\.com)\//i.test(url)) return vErr("Le lien doit venir de TikTok ou d'Instagram (il commence par https://).");
+    if (!pers || pers < 1 || pers > 500) return vErr("Indiquez le nombre de personnes.");
+    vErr("");
+    video = {url, pers, note: $("vnote").value.trim()};
+    $("vok").textContent = "✓ Demande ajoutée à votre commande.";
+    $("vok").classList.remove("hidden"); $("vdel").classList.remove("hidden");
+    $("vadd").textContent = "Mettre à jour";
+    render();
+  });
+  $("vdel").addEventListener("click", () => {
+    video = null; $("vurl").value = ""; $("vpers").value = ""; $("vnote").value = "";
+    $("vok").classList.add("hidden"); $("vdel").classList.add("hidden"); vErr("");
+    $("vadd").textContent = "Ajouter à ma commande";
+    render();
+  });
+  ["vurl", "vpers"].forEach(id => $(id).addEventListener("input", () => vErr("")));
 
   const CGV_VERSION = "2026-12-01b";
   let accepted = false;
@@ -488,7 +526,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     const name = $("name").value.trim(), phone = $("phone").value.trim(), date = $("date").value;
     const items = Object.entries(cart).map(([k, qty]) => { const [id, size] = k.split("|"); return {id, size: size ? Number(size) : null, qty}; });
     let msg = "";
-    if (!items.length) msg = "Choisissez au moins une pâtisserie.";
+    if (!items.length && !video) msg = "Choisissez au moins une pâtisserie, ou envoyez une recette vidéo.";
     else if (!quality) msg = "Choisissez une qualité.";
     else if (!mode) msg = "Choisissez retrait en boutique ou livraison.";
     else if (mode === "livraison" && (!$("street").value.trim() || !$("zip").value.trim() || !$("city").value.trim())) msg = "Indiquez l'adresse de livraison complète.";
@@ -505,7 +543,9 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
       p_code: accessCode, p_quality: quality, p_mode: mode,
       p_address: mode === "livraison" ? {street: $("street").value.trim(), zip: $("zip").value.trim(), city: $("city").value.trim(), info: $("addrinfo").value.trim()} : null,
       p_name: name, p_phone: phone, p_email: $("email").value.trim(), p_date: date,
-      p_time: $("time").value, p_note: $("note").value.trim(), p_items: items, p_promo: promo ? promo.code : null
+      p_time: $("time").value,
+      p_note: (video ? `🎬 RECETTE VIDÉO (${video.pers} pers.) : ${video.url}${video.note ? " — " + video.note : ""}\n\n` : "") + $("note").value.trim(),
+      p_items: items, p_promo: promo ? promo.code : null
     });
     $("send").disabled = false; $("send").textContent = "Envoyer ma commande";
     if (error) { err.textContent = errMsg(error); err.classList.remove("hidden"); return; }
@@ -517,7 +557,7 @@ window.orderTotal = o => Number(o.final_total ?? o.total) - promoOff(o) + Number
     $("code").textContent = data.code; $("code2").textContent = data.code;
     $("qr").innerHTML = qrSvg(siteBase + "admin.html?r=" + data.token);
     $("follow").href = "suivi.html?t=" + encodeURIComponent(data.token);
-    cart = {};
+    cart = {}; video = null;
     $("carte").classList.add("hidden"); $("formzone").classList.add("hidden"); $("qualzone").classList.add("hidden");
     $("done").classList.remove("hidden"); $("bar").classList.add("hidden");
     window.scrollTo({top: 0});
