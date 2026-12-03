@@ -12,19 +12,19 @@
 VOICE: chaleureux, gourmand, net — une vitrine de pâtisserie de village.
 IDEA: le carnet de commande posé sur le comptoir, avec la vitrine au-dessus.
 PICTURE: la carte elle-même (produits + quantités) est l'image ; un bandeau framboise en tête.
-COLOUR: blanc, framboise #b0204f dominante, pistache #dfe8c4 en soutien, chocolat #2b1a14 pour l'encre.
+COLOUR: blanc, caramel #a65a1c dominant, crème #f3e3c7 en soutien, brun #3a2414 pour l'encre.
 TYPE: Fraunces pour les titres, Inter pour le texte.
 */
 :root{color-scheme:light dark;
   --bg:light-dark(#ffffff,#1a1210);
-  --ink:light-dark(#2b1a14,#f4ece8);
+  --ink:light-dark(#3a2414,#f6ece0);
   --soft:light-dark(#6d5a52,#bfaea6);
   --card:light-dark(#ffffff,#241916);
   --line:light-dark(#eadfd9,#3a2a25);
-  --rasp:light-dark(#b0204f,#e0557f);
-  --rasp-ink:#ffffff;
-  --pist:light-dark(#dfe8c4,#2f3a1f);
-  --pist-ink:light-dark(#3c4a1c,#dfe8c4);
+  --rasp:light-dark(#a65a1c,#e0a060);
+  --rasp-ink:light-dark(#ffffff,#2a1708);
+  --pist:light-dark(#f3e3c7,#3a2a16);
+  --pist-ink:light-dark(#5a3a14,#f3e3c7);
   --warn:light-dark(#fff1d6,#3d2f12);
   --ok:light-dark(#e2f2e4,#16301b);
 }
@@ -39,7 +39,7 @@ a{color:var(--rasp)}
 .top small{display:block;margin-top:10px;opacity:.85}
 .hero{position:relative;overflow:hidden;min-height:min(68svh,560px);display:flex;align-items:flex-end;background:#2b1a14 url(video-accueil.jpg) center/cover}
 .hero .wrap{position:relative;z-index:1;width:100%;text-shadow:0 1px 12px rgba(0,0,0,.45)}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(43,26,20,.05) 30%,rgba(43,26,20,.55) 62%,rgba(176,32,79,.92) 100%)}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(43,26,20,.05) 30%,rgba(43,26,20,.55) 62%,rgba(166,90,28,.92) 100%)}
 .herovid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 @media(prefers-reduced-motion:reduce){.herovid{display:none}}
 @media(min-width:761px){
